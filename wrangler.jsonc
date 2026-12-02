@@ -15,5 +15,13 @@
     "PM_URL": "https://projekt-manager.tachynous.workers.dev"
   },
   // logy a chyby Workeru v Cloudflare (Workers Logs, zdarma)
-  "observability": { "enabled": true }
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": false
+    }
+  }
 }
