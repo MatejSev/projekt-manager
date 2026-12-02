@@ -1,0 +1,19 @@
+// Cloudflare Worker „projekt-manager“ – nastavení. Tajné hodnoty NEPATŘÍ sem, ale do
+// Cloudflare → Workers & Pages → projekt-manager → Settings → Variables and Secrets (viz docs/POSTUP.md).
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "projekt-manager",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  // databáze (D1 = SQLite). Při prvním nasazení ji Wrangler založí sám; schéma si Projekt manager vytvoří sám (src/db.js).
+  "d1_databases": [{ "binding": "DB", "database_name": "projekt-manager" }],
+  // kontrola každých 5 minut (GitHub, návštěvnost a přehledy si Projekt manager rozvrhne sám, viz src/hlidani.js)
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    // veřejná adresa Projekt manageru (odkazy v upozorněních do mobilu)
+    "PM_URL": "https://projekt-manager.tachynous.workers.dev"
+  },
+  // logy a chyby Workeru v Cloudflare (Workers Logs, zdarma)
+  "observability": { "enabled": true }
+}

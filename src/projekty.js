@@ -1,0 +1,66 @@
+// ───────────────────────────────────────────────────────────────
+// projekty.js — co Projekt manager hlídá
+//
+// Jediné místo, kde se přidává nebo mění projekt. Každý projekt má:
+//   id         krátký název (stejný jako repozitář a kód v GoatCounteru)
+//   web        veřejná adresa (bez lomítka na konci)
+//   repo       GitHub "vlastník/název"
+//   kontrola   jak poznat, že web funguje (funkce v kontroly.js)
+//   server     název signálu „žiju“ ze serveru (jen projekty na domácím serveru)
+//   signalMin  po kolika minutách bez signálu ze serveru hlásit výpadek
+//   vlastniUpozorneni  server sám posílá upozornění (Projekt manager je nezdvojuje)
+//   nasazeni   jak poznat, že běží poslední verze: "commit" (web hlásí commit,
+//              porovná se s main, příp. s posledním úspěšným během nasazeniWorkflow)
+//              nebo "release" (verze = poslední vydání)
+//   puvody     další adresy, ze kterých smí web posílat chyby a feedback
+// ───────────────────────────────────────────────────────────────
+
+export const PROJEKTY = [
+  {
+    id: 'fotbal-ai',
+    nazev: 'Fotbal AI',
+    web: 'https://football-predictor.tail0bdcbc.ts.net',
+    repo: 'MatejSev/fotbal-ai',
+    kontrola: 'fotbal',
+    server: 'fotbal-server',
+    signalMin: 20,             // fbx-health posílá signál každých 5 min
+    vlastniUpozorneni: true,   // fbx-health sám posílá ntfy – Projekt manager hlásí jen úplné ztracení signálu
+    nasazeni: 'release',       // server si sám nasadí nejnovější vydání (fbx autonasazení)
+    puvody: [],
+  },
+  {
+    id: 'akcni-kuchar',
+    nazev: 'Akční kuchař',
+    web: 'https://akcni-kuchar.tail0bdcbc.ts.net',
+    repo: 'MatejSev/akcni-kuchar',
+    kontrola: 'kuchar',
+    server: 'akcni-kuchar-server',
+    signalMin: 150,            // akcni-job@update posílá signál každou hodinu
+    nasazeni: 'commit',
+    nasazeniWorkflow: 'Nasazení',   // commity s akcemi z letáků web nemění → srovnat s posledním sestavením obrazů
+    puvody: [],
+  },
+  {
+    id: 'kdy-zapnout',
+    nazev: 'Kdy zapnout',
+    web: 'https://kdyzapnout.tachynous.workers.dev',
+    repo: 'MatejSev/kdy-zapnout',
+    kontrola: 'kdyzapnout',
+    nasazeni: 'commit',
+    puvody: ['https://matejsev.github.io'],   // záloha na GitHub Pages
+  },
+];
+
+/** Repozitáře, jejichž GitHub Actions Projekt manager sleduje (projekty + Projekt manager sám). */
+export const REPOZITARE = [...PROJEKTY.map((p) => p.repo), 'MatejSev/projekt-manager'];
+
+export const projekt = (id) => PROJEKTY.find((p) => p.id === id) || null;
+
+/** Smí tato adresa (hlavička Origin) posílat chyby a feedback? */
+export function povolenyPuvod(origin) {
+  if (!origin) return null;
+  for (const p of PROJEKTY) {
+    if (origin === new URL(p.web).origin || p.puvody.includes(origin)) return p;
+  }
+  return null;
+}

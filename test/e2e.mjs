@@ -1,0 +1,96 @@
+// ───────────────────────────────────────────────────────────────
+// e2e.mjs — kouřový test Projekt manageru v prohlížeči (Playwright) proti `wrangler dev`
+// (stejný Worker, lokální D1, cron přes /__scheduled): přihlášení, přehled na
+// desktopu i mobilu, formulář zpětné vazby, chyba z webu, signál serveru,
+// hlavičky, bez chyb v konzoli a bez přetékání do šířky.
+//
+//   make e2e      (nebo: npm run dev & BASE=http://localhost:8787 npm run e2e)
+// Stejný přístup jako e2e testy ostatních projektů.
+// ───────────────────────────────────────────────────────────────
+import { chromium, devices } from 'playwright';
+
+const BASE = (process.env.BASE || 'http://localhost:8787').replace(/\/$/, '');
+const HESLO = process.env.PM_HESLO || 'e2e-heslo';
+const TOKEN = process.env.INGEST_TOKEN || 'e2e-token';
+let chyby = 0;
+const check = (ok, nazev) => { console.log(`${ok ? '✓' : '✗'} ${nazev}`); if (!ok) chyby++; };
+
+const prohlizec = await chromium.launch(process.env.PW_CHROME ? { executablePath: process.env.PW_CHROME } : {});
+
+// rozhraní pro weby a servery
+{
+  const ctx = await prohlizec.newContext();
+  const r = await ctx.request.get(`${BASE}/`);
+  const h = r.headers();
+  check(r.status() === 200 && (await r.text()).includes('Heslo'), 'bez přihlášení: přihlašovací stránka');
+  check((h['content-security-policy'] || '').includes("default-src 'none'"), 'Content-Security-Policy');
+  check(h['x-frame-options'] === 'DENY' && h['x-content-type-options'] === 'nosniff', 'X-Frame-Options a nosniff');
+  check((await ctx.request.get(`${BASE}/api/prehled`)).status() === 401, 'API přehledu bez přihlášení 401');
+  check((await ctx.request.get(`${BASE}/hc/${TOKEN}/akcni-kuchar-server`)).ok(), 'signál serveru');
+  check((await ctx.request.get(`${BASE}/hc/spatny/akcni-kuchar-server`)).status() === 403, 'signál se špatným tokenem 403');
+  const ch = await ctx.request.post(`${BASE}/api/chyba`, {
+    headers: { origin: 'https://kdyzapnout.tachynous.workers.dev', 'content-type': 'text/plain' },
+    data: JSON.stringify({ zprava: 'TypeError: e2e', zdroj: 'https://kdyzapnout.tachynous.workers.dev/assets/index-abc.js:1:1' }),
+  });
+  check(ch.status() === 204, 'chyba z povoleného webu přijata');
+  check((await ctx.request.get(`${BASE}/__scheduled?cron=*/5+*+*+*+*`)).ok(), 'cron (kontrola webů) proběhl');
+  await ctx.close();
+}
+
+// formulář zpětné vazby (jak ho uvidí návštěvník webu)
+{
+  const ctx = await prohlizec.newContext(devices['iPhone 13']);
+  const page = await ctx.newPage();
+  const konzole = [];
+  page.on('console', (m) => { if (m.type() === 'error') konzole.push(m.text()); });
+  await page.goto(`${BASE}/f/kdy-zapnout`);
+  await page.getByLabel('Zpráva').fill('Zpráva z e2e testu <b>tučně</b>');
+  await page.getByLabel('E-mail (nepovinné)').fill('test@example.com');
+  await page.getByRole('button', { name: 'Odeslat' }).click();
+  await page.waitForURL(/diky=1/);
+  check(await page.getByRole('heading', { name: 'Děkujeme!' }).isVisible(), 'formulář: odesláno, poděkování');
+  check(konzole.length === 0, `formulář: bez chyb v konzoli ${konzole.join(' | ')}`);
+  await ctx.close();
+}
+
+for (const [nazev, nastaveni] of [['desktop', { viewport: { width: 1366, height: 900 } }], ['mobil', devices['iPhone 13']]]) {
+  for (const schema of ['light', 'dark']) {
+    const ctx = await prohlizec.newContext({ ...nastaveni, colorScheme: schema });
+    const page = await ctx.newPage();
+    const konzole = [];
+    page.on('console', (m) => { if (m.type() === 'error') konzole.push(m.text()); });
+    await page.goto(`${BASE}/`);
+    await page.getByLabel('Heslo').fill(HESLO);
+    await page.getByRole('button', { name: 'Přihlásit' }).click();
+    await page.getByRole('heading', { name: 'Projekty' }).waitFor();
+    const t = `${nazev}/${schema}`;
+    for (const p of ['Fotbal AI', 'Akční kuchař', 'Kdy zapnout']) check(await page.getByRole('heading', { name: p, exact: true }).isVisible(), `${t}: karta ${p}`);
+    check(await page.getByText('Zpráva z e2e testu <b>tučně</b>').isVisible(), `${t}: zpětná vazba (escapovaná)`);
+    check(await page.getByText('TypeError: e2e').isVisible(), `${t}: chyba z prohlížeče`);
+    check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${t}: nepřetéká do šířky`);
+    check(konzole.length === 0, `${t}: bez chyb v konzoli ${konzole.join(' | ')}`);
+    await ctx.close();
+  }
+}
+
+// akce v přehledu (POST formuláře)
+{
+  const ctx = await prohlizec.newContext();
+  const page = await ctx.newPage();
+  await page.goto(`${BASE}/`);
+  await page.getByLabel('Heslo').fill(HESLO);
+  await page.getByRole('button', { name: 'Přihlásit' }).click();
+  await page.locator('#feedback').getByRole('button', { name: 'Vyřízeno' }).first().click();
+  await page.locator('#feedback').getByText('vyřízeno').first().waitFor();
+  check(true, 'feedback: vyřízeno');
+  await page.locator('#chyby').getByRole('button', { name: 'Vyřešeno' }).first().click();
+  await page.locator('#chyby').getByText('Žádné otevřené chyby').waitFor();
+  check(true, 'chyba: vyřešeno');
+  await page.getByRole('button', { name: 'Odhlásit' }).click();
+  check(await page.getByLabel('Heslo').isVisible(), 'odhlášení');
+  await ctx.close();
+}
+
+await prohlizec.close();
+console.log(chyby ? `\n${chyby} kontrol selhalo` : '\nvše v pořádku');
+process.exit(chyby ? 1 : 0);

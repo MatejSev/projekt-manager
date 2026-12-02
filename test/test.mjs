@@ -1,0 +1,286 @@
+// Testy Projekt manageru: čisté funkce + celý Worker nad databází v paměti (test/d1.mjs) a falešným fetch.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { d1 } from './d1.mjs';
+import worker from '../src/index.js';
+import { hodnotFotbal, hodnotKdyZapnout, hodnotKuchar, zkontroluj } from '../src/kontroly.js';
+import { prechod } from '../src/stav.js';
+import { shrnBehy, zmenyWorkflow } from '../src/github.js';
+import { overFeedback } from '../src/api.js';
+import { vyhodnotNasazeni, vyhodnotServer } from '../src/souhrn.js';
+import { overRelaci, vytvorRelaci } from '../src/bezpecnost.js';
+import { e } from '../src/html.js';
+import { prahaDatum } from '../src/cas.js';
+import { kontrolujWeby } from '../src/hlidani.js';
+import { PROJEKTY } from '../src/projekty.js';
+
+const NYNI = Math.floor(Date.UTC(2026, 11, 2, 12, 0) / 1000);   // 13:00 Praha
+const iso = (ts) => new Date(ts * 1000).toISOString();
+
+// ── čisté funkce ──
+test('fotbal: stáří dat', () => {
+  assert.equal(hodnotFotbal({ gen: iso(NYNI - 600), days: [{ n: 5 }] }, NYNI).stav, 'ok');
+  assert.equal(hodnotFotbal({ gen: iso(NYNI - 4 * 3600), days: [{ n: 5 }] }, NYNI).stav, 'varovani');
+  assert.equal(hodnotFotbal({ gen: iso(NYNI - 9 * 3600) }, NYNI).stav, 'vypadek');
+  assert.equal(hodnotFotbal({}, NYNI).stav, 'vypadek');
+  assert.equal(hodnotFotbal({ gen: iso(NYNI), days: [{ n: 0 }] }, NYNI).stav, 'varovani');
+});
+
+test('kuchař: recepty, akce, solver', () => {
+  assert.equal(hodnotKuchar({ recipes: 5000, offers: 300, solver: { ok: true } }, NYNI).stav, 'ok');
+  assert.equal(hodnotKuchar({ recipes: 20, offers: 300 }, NYNI).stav, 'vypadek');
+  assert.equal(hodnotKuchar({ recipes: 5000, offers: 0 }, NYNI).stav, 'varovani');
+  assert.equal(hodnotKuchar({ recipes: 5000, offers: 9, solver: { ok: false } }, NYNI).stav, 'varovani');
+  assert.equal(hodnotKuchar(null, NYNI).stav, 'vypadek');
+});
+
+test('kdy-zapnout: dnešní a zítřejší ceny', () => {
+  const hodiny = Array(24).fill(100);
+  const dnes = prahaDatum(NYNI);
+  const zitra = prahaDatum(NYNI, 1);
+  assert.equal(hodnotKdyZapnout({ days: { [dnes]: { eur: hodiny } } }, NYNI).stav, 'ok');            // 13:00 – zítřek ještě není
+  assert.equal(hodnotKdyZapnout({ days: {} }, NYNI).stav, 'vypadek');
+  const vecer = NYNI + 4 * 3600;                                                                  // 17:00
+  assert.equal(hodnotKdyZapnout({ days: { [dnes]: { eur: hodiny } } }, vecer).stav, 'varovani');
+  assert.equal(hodnotKdyZapnout({ days: { [dnes]: { eur: hodiny }, [zitra]: { eur: hodiny } } }, vecer).stav, 'ok');
+});
+
+test('přechody stavu: zhoršení až po 2 kontrolách, zlepšení hned', () => {
+  let r = prechod(null, 'vypadek', 1);
+  assert.equal(r.zmena, null);
+  r = prechod(r.stav, 'vypadek', 2);
+  assert.deepEqual(r.zmena, { z: 'ok', na: 'vypadek', od: 1 });
+  r = prechod(r.stav, 'ok', 3);
+  assert.equal(r.zmena.na, 'ok');
+  r = prechod(r.stav, 'varovani', 4);
+  r = prechod(r.stav, 'ok', 5);                                                                    // jednorázový výkyv
+  assert.equal(r.zmena, null);
+});
+
+test('GitHub: nejnovější běh každého workflow, bez PR', () => {
+  const behy = shrnBehy([
+    { name: 'CI', event: 'push', status: 'completed', conclusion: 'failure', head_sha: 'abcdef12', updated_at: iso(NYNI) },
+    { name: 'CI', event: 'push', status: 'completed', conclusion: 'success', head_sha: '1234567', updated_at: iso(NYNI - 99) },
+    { name: 'CI', event: 'pull_request', status: 'completed', conclusion: 'failure' },
+    { name: 'Dependabot Updates', event: 'dynamic', status: 'completed', conclusion: 'failure' },
+  ]);
+  assert.equal(behy.length, 1);
+  assert.equal(behy[0].stav, 'chyba');
+  const { zmeny, stav } = zmenyWorkflow([{ repo: 'a/b', workflowy: behy }], { 'a/b|CI': 'ok' });
+  assert.equal(zmeny.length, 1);
+  assert.equal(stav['a/b|CI'], 'chyba');
+  assert.equal(zmenyWorkflow([{ repo: 'a/b', workflowy: behy }], stav).zmeny.length, 0);
+});
+
+test('feedback: kontrola vstupu', () => {
+  assert.equal(overFeedback({ projekt: 'kdy-zapnout', zprava: 'Super web' }).ok, true);
+  assert.equal(overFeedback({ projekt: 'neni', zprava: 'Super web' }).ok, false);
+  assert.equal(overFeedback({ projekt: 'kdy-zapnout', zprava: 'x' }).ok, false);
+  assert.equal(overFeedback({ projekt: 'kdy-zapnout', zprava: 'ahoj', web: 'spam' }).spam, true);
+  assert.equal(overFeedback({ projekt: 'kdy-zapnout', zprava: 'ahoj', email: 'neni-email' }).ok, false);
+  assert.equal(overFeedback({ projekt: 'kdy-zapnout', zprava: 'ahoj', druh: 'nesmysl' }).data.druh, 'jine');
+});
+
+test('nasazení: commit / release / workflow', () => {
+  const kdy = PROJEKTY.find((p) => p.id === 'kdy-zapnout');
+  const repo = { commit: { sha: 'abcdef1', kdy: NYNI - 600 }, workflowy: [] };
+  assert.equal(vyhodnotNasazeni(kdy, { revize: 'abcdef1234' }, repo, NYNI).stav, 'ok');
+  assert.equal(vyhodnotNasazeni(kdy, { revize: '9999999' }, repo, NYNI).stav, 'bezi');
+  assert.equal(vyhodnotNasazeni(kdy, { revize: '9999999' }, repo, NYNI + 7200).stav, 'varovani');
+  const fotbal = PROJEKTY.find((p) => p.id === 'fotbal-ai');
+  const rel = { vydani: { tag: 'v13.2.0', kdy: NYNI - 9000 } };
+  assert.equal(vyhodnotNasazeni(fotbal, { verze: '13.2.0' }, rel, NYNI).stav, 'ok');
+  assert.equal(vyhodnotNasazeni(fotbal, { verze: '13.1.0' }, rel, NYNI).stav, 'varovani');
+  const kuchar = PROJEKTY.find((p) => p.id === 'akcni-kuchar');
+  const kr = { commit: { sha: 'ffffff0', kdy: NYNI }, workflowy: [{ jmeno: 'Nasazení', stav: 'ok', commit: 'abcdef1', kdy: NYNI - 99 }] };
+  assert.equal(vyhodnotNasazeni(kuchar, { revize: 'abcdef1' }, kr, NYNI).stav, 'ok');            // novější commit jen s daty
+});
+
+test('server: ticho a problém', () => {
+  assert.equal(vyhodnotServer({ ts: NYNI - 60, ok: 1 }, 20, NYNI).stav, 'ok');
+  assert.equal(vyhodnotServer({ ts: NYNI - 60, ok: 0 }, 20, NYNI).stav, 'varovani');
+  assert.equal(vyhodnotServer({ ts: NYNI - 3600, ok: 1 }, 20, NYNI).stav, 'vypadek');
+});
+
+test('relace: podpis a platnost', async () => {
+  const r = await vytvorRelaci('klic', NYNI);
+  assert.equal(await overRelaci('klic', r, NYNI + 60), true);
+  assert.equal(await overRelaci('jiny', r, NYNI + 60), false);
+  assert.equal(await overRelaci('klic', r, NYNI + 31 * 86400), false);
+  assert.equal(await overRelaci('klic', `${r}x`, NYNI), false);
+});
+
+test('escapování HTML', () => {
+  assert.equal(e('<script>"&\''), '&lt;script&gt;&quot;&amp;&#39;');
+});
+
+// ── celý Worker ──
+const URL_V = 'https://projekt-manager.test';
+function prostredi(extra = {}) {
+  return { DB: d1(), PM_HESLO: 'tajne-heslo', PM_KLIC: 'klic-pro-test', INGEST_TOKEN: 'tok', PM_URL: URL_V, ...extra };
+}
+const pozadavek = (cesta, init = {}) => new Request(`${URL_V}${cesta}`, init);
+const formData = (o) => new URLSearchParams(o).toString();
+async function prihlas(env) {
+  const r = await worker.fetch(pozadavek('/prihlaseni', {
+    method: 'POST', headers: { origin: URL_V, 'content-type': 'application/x-www-form-urlencoded' }, body: formData({ heslo: 'tajne-heslo' }),
+  }), env);
+  assert.equal(r.status, 303);
+  return r.headers.get('set-cookie').split(';')[0];
+}
+
+test('Worker: health, přihlášení, přehled', async () => {
+  const env = prostredi();
+  assert.equal((await worker.fetch(pozadavek('/health'), env)).status, 200);
+  const bez = await worker.fetch(pozadavek('/'), env);
+  assert.match(await bez.text(), /Heslo/);
+  assert.equal((await worker.fetch(pozadavek('/api/prehled'), env)).status, 401);
+  const spatne = await worker.fetch(pozadavek('/prihlaseni', {
+    method: 'POST', headers: { origin: URL_V, 'content-type': 'application/x-www-form-urlencoded' }, body: 'heslo=x',
+  }), env);
+  assert.equal(spatne.status, 401);
+  const cizi = await worker.fetch(pozadavek('/prihlaseni', {
+    method: 'POST', headers: { origin: 'https://zlo.example', 'content-type': 'application/x-www-form-urlencoded' }, body: 'heslo=tajne-heslo',
+  }), env);
+  assert.equal(cizi.status, 403);
+  const c = await prihlas(env);
+  const r = await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
+  const t = await r.text();
+  for (const p of PROJEKTY) assert.ok(t.includes(p.nazev), p.nazev);
+  assert.equal((await worker.fetch(pozadavek('/api/prehled', { headers: { cookie: c } }), env)).status, 200);
+});
+
+test('Worker: feedback z formuláře, z webu i ze serveru; XSS', async () => {
+  const env = prostredi();
+  const f = await worker.fetch(pozadavek('/f/kdy-zapnout'), env);
+  assert.match(await f.text(), /Napište nám/);
+  const odeslano = await worker.fetch(pozadavek('/api/feedback', {
+    method: 'POST', headers: { origin: URL_V, 'content-type': 'application/x-www-form-urlencoded' },
+    body: formData({ projekt: 'kdy-zapnout', druh: 'napad', zprava: '<img src=x onerror=alert(1)> nápad', email: 'a@b.cz' }),
+  }), env);
+  assert.equal(odeslano.status, 303);
+  assert.match(odeslano.headers.get('location'), /diky=1/);
+  const zWebu = await worker.fetch(pozadavek('/api/feedback', {
+    method: 'POST', headers: { origin: 'https://kdyzapnout.tachynous.workers.dev', 'content-type': 'application/json' },
+    body: JSON.stringify({ projekt: 'kdy-zapnout', zprava: 'z webu' }),
+  }), env);
+  assert.equal(zWebu.status, 200);
+  assert.equal(zWebu.headers.get('access-control-allow-origin'), 'https://kdyzapnout.tachynous.workers.dev');
+  const cizi = await worker.fetch(pozadavek('/api/feedback', {
+    method: 'POST', headers: { origin: 'https://zlo.example', 'content-type': 'application/json' }, body: JSON.stringify({ projekt: 'kdy-zapnout', zprava: 'x x x' }),
+  }), env);
+  assert.equal(cizi.status, 403);
+  const server = await worker.fetch(pozadavek('/api/feedback', {
+    method: 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
+    body: JSON.stringify({ projekt: 'akcni-kuchar', kind: 'bug', message: 'ze serveru kuchaře' }),
+  }), env);
+  assert.equal(server.status, 200);
+  const c = await prihlas(env);
+  const t = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
+  assert.ok(t.includes('&lt;img src=x onerror=alert(1)&gt;'));
+  assert.ok(!t.includes('<img src=x'));
+  assert.ok(t.includes('ze serveru kuchaře'));
+  const vyr = await worker.fetch(pozadavek('/feedback/1/vyrizeno', { method: 'POST', headers: { cookie: c, origin: URL_V } }), env);
+  assert.equal(vyr.status, 303);
+  assert.equal((await env.DB.prepare('SELECT vyrizeno FROM feedback WHERE id = 1').first()).vyrizeno, 1);
+  const csrf = await worker.fetch(pozadavek('/feedback/2/vyrizeno', { method: 'POST', headers: { cookie: c, origin: 'https://zlo.example' } }), env);
+  assert.equal(csrf.status, 403);
+});
+
+test('Worker: chyby z prohlížeče se slučují', async () => {
+  const env = prostredi();
+  const posli = () => worker.fetch(pozadavek('/api/chyba', {
+    method: 'POST', headers: { origin: 'https://kdyzapnout.tachynous.workers.dev', 'content-type': 'text/plain' },
+    body: JSON.stringify({ zprava: 'TypeError: x is undefined', zdroj: 'https://kdyzapnout.tachynous.workers.dev/assets/index-abc123.js:1:200' }),
+  }), env);
+  assert.equal((await posli()).status, 204);
+  assert.equal((await posli()).status, 204);
+  const r = await env.DB.prepare('SELECT pocet, projekt FROM chyby').all();
+  assert.equal(r.results.length, 1);
+  assert.equal(r.results[0].pocet, 2);
+  assert.equal(r.results[0].projekt, 'kdy-zapnout');
+  const cizi = await worker.fetch(pozadavek('/api/chyba', { method: 'POST', headers: { origin: 'https://zlo.example' }, body: '{}' }), env);
+  assert.equal(cizi.status, 403);
+});
+
+test('Worker: signály ze serverů a události nasazení', async () => {
+  const env = prostredi();
+  assert.equal((await worker.fetch(pozadavek('/hc/spatny/akcni-kuchar-server'), env)).status, 403);
+  assert.equal((await worker.fetch(pozadavek('/hc/tok/akcni-kuchar-server'), env)).status, 200);
+  assert.equal((await worker.fetch(pozadavek('/hc/tok/fotbal-server/fail', { method: 'POST', body: 'CRIT disk' }), env)).status, 200);
+  const s = await env.DB.prepare('SELECT * FROM signaly WHERE zdroj = ?').bind('fotbal-server').first();
+  assert.equal(s.ok, 0);
+  assert.equal(s.zprava, 'CRIT disk');
+  assert.equal((await worker.fetch(pozadavek('/api/udalost', { method: 'POST', body: '{}' }), env)).status, 401);
+  const u = await worker.fetch(pozadavek('/api/udalost', {
+    method: 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' },
+    body: JSON.stringify({ projekt: 'akcni-kuchar', druh: 'nasazeni', stav: 'navrat', revize: 'abc1234', zprava: 'health selhal' }),
+  }), env);
+  assert.equal(u.status, 200);
+  assert.equal((await env.DB.prepare('SELECT stav FROM udalosti').first()).stav, 'navrat');
+});
+
+test('kontroly webů: incident se otevře po 2 kontrolách a zavře; ntfy', async () => {
+  const ntfy = [];
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
+  const puvodni = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { ntfy.push({ url, ...JSON.parse(init.body) }); return new Response('{}'); };
+  let dole = true;
+  const falesny = async (url) => {
+    if (url.includes('kdyzapnout') && dole) return new Response('chyba', { status: 502 });
+    if (url.includes('/version.json')) return new Response(JSON.stringify({ verze: '1.2.0', revize: 'abcdef1' }));
+    if (url.includes('/data/meta.json')) return new Response(JSON.stringify({ gen: iso(NYNI), days: [{ n: 3 }] }));
+    if (url.includes('/data/latest.json')) return new Response(JSON.stringify({ days: { [prahaDatum(NYNI)]: { eur: Array(24).fill(90) } } }));
+    if (url.includes('/backend/api/status')) return new Response(JSON.stringify({ recipes: 5000, offers: 100 }));
+    return new Response('<html>');
+  };
+  try {
+    const { zajistiSchema } = await import('../src/db.js');
+    await zajistiSchema(env.DB);
+    await kontrolujWeby(env, NYNI, falesny);
+    assert.equal(ntfy.length, 0);                                                                 // první selhání se jen zapíše
+    await kontrolujWeby(env, NYNI + 300, falesny);
+    assert.equal(ntfy.length, 1);
+    assert.match(ntfy[0].title, /Kdy zapnout.*výpadek/i);
+    assert.equal(ntfy[0].topic, 'kanal');
+    dole = false;
+    await kontrolujWeby(env, NYNI + 600, falesny);
+    assert.equal(ntfy.length, 2);
+    assert.match(ntfy[1].title, /zase v pořádku/);
+    const inc = await env.DB.prepare('SELECT * FROM incidenty').all();
+    assert.equal(inc.results.length, 1);
+    assert.equal(inc.results[0].konec, NYNI + 600);
+  } finally {
+    globalThis.fetch = puvodni;
+  }
+});
+
+test('zkontroluj: nedostupný web', async () => {
+  const k = await zkontroluj(PROJEKTY[0], NYNI, async () => { throw new Error('connection refused'); });
+  assert.equal(k.stav, 'vypadek');
+  assert.match(k.detail[0], /connection refused/);
+});
+
+test('návštěvnost: GoatCounter podle projektu, bez událostí', async () => {
+  const { navstevnost } = await import('../src/navstevnost.js');
+  const puvodni = globalThis.fetch;
+  const dotazy = [];
+  globalThis.fetch = async (url, init) => {
+    dotazy.push({ url, auth: init.headers.authorization });
+    if (url.includes('spatny')) return new Response('', { status: 401 });
+    return new Response(JSON.stringify({ total: url.includes('start=2026-11-25') ? 700 : 120, total_events: 20 }));
+  };
+  try {
+    const env = { GOATCOUNTER: JSON.stringify({ 'kdy-zapnout': { kod: 'kdy-zapnout', token: 't1' }, 'fotbal-ai': { kod: 'spatny', token: 't2' }, x: {} }) };
+    const n = await navstevnost(env, NYNI);
+    assert.deepEqual(n['kdy-zapnout'], { kod: 'kdy-zapnout', den: 100, tyden: 680 });
+    assert.match(n['fotbal-ai'].chyba, /401/);
+    assert.ok(n.x.chyba);
+    assert.ok(dotazy.every((d) => d.auth.startsWith('Bearer ')));
+    assert.ok(dotazy[0].url.startsWith('https://kdy-zapnout.goatcounter.com/api/v0/stats/total?start='));
+  } finally {
+    globalThis.fetch = puvodni;
+  }
+});

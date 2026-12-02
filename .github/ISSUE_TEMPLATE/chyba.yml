@@ -1,0 +1,23 @@
+name: Chyba
+description: Něco nefunguje, jak má
+labels: ["chyba"]
+body:
+  - type: textarea
+    id: popis
+    attributes:
+      label: Co se stalo
+      description: Co jsi dělal(a), co se pokazilo a co se mělo stát
+    validations:
+      required: true
+  - type: dropdown
+    id: cast
+    attributes:
+      label: Kde
+      options: [kontroly webů, upozornění (ntfy), zpětná vazba, chyby z prohlížečů, GitHub, návštěvnost, přehled / vzhled, jiné]
+    validations:
+      required: true
+  - type: input
+    id: zarizeni
+    attributes:
+      label: Zařízení a prohlížeč
+      placeholder: "např. iPhone 13, Safari"

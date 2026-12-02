@@ -1,0 +1,24 @@
+# Postup nasazení
+
+Nejnovější verze nahoře. Běžné změny nasazuje Cloudflare sám po každém commitu do `main`.
+
+## 1.0.0 – první nasazení (jednou, ~20 min)
+
+1. **Repozitář:** GitHub → New repository `projekt-manager` (soukromý stačí) → nahrát obsah zipu → push do `main`.
+2. **Cloudflare:** Workers & Pages → Create → **Import a repository** → `MatejSev/projekt-manager` → název `projekt-manager` →
+   Deploy. Wrangler při prvním nasazení sám založí databázi D1 `projekt-manager` a cron (každých 5 min).
+   Adresa bude `https://projekt-manager.<tvůj-účet>.workers.dev`; když není `tachynous`, uprav `PM_URL` v `wrangler.jsonc`.
+3. **Tajemství:** Cloudflare → projekt-manager → Settings → **Variables and Secrets** → Add (typ *Secret*):
+
+   | Název | Hodnota |
+   |---|---|
+   | `PM_HESLO` | heslo do přehledu (dlouhé) |
+   | `PM_KLIC` | náhodná hodnota: `openssl rand -hex 32` |
+   | `INGEST_TOKEN` | náhodná hodnota: `openssl rand -hex 24` (stejnou dáš serverům) |
+   | `NTFY_URL` | `https://ntfy.sh/<tajný-kanál>` (stejný kanál, který odebíráš v aplikaci ntfy) |
+   | `GITHUB_TOKEN` | GitHub → Settings → Developer settings → Fine-grained tokens → Generate: repozitáře fotbal-ai, akcni-kuchar, kdy-zapnout, projekt-manager; oprávnění **Read-only**: Actions, Contents, Issues, Pull requests (Metadata se přidá samo); platnost 1 rok |
+   | `GOATCOUNTER` | `{"kdy-zapnout":{"kod":"kdy-zapnout","token":"…"},"akcni-kuchar":{"kod":"akcni-kuchar","token":"…"},"fotbal-ai":{"kod":"<kód z config.ini site_counter>","token":"…"}}` – token v každém GoatCounteru: Settings → API → New API key („Read statistics“) |
+
+4. **Ověření:** otevři adresu Projekt manageru → přihlas se → do 5 min se objeví kontroly. V ntfy přijde ráno přehled.
+5. **Projekty** (podle jejich `docs/POSTUP.md`): fotbal-ai `pm_token` v `/etc/fbx/ops.ini`, akcni-kuchar
+   `PM_TOKEN` v `.env`; kdy-zapnout nepotřebuje nic.

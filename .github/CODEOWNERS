@@ -1,0 +1,6 @@
+# Kdo schvaluje změny (GitHub ho automaticky přidá jako reviewera). Stejné ve všech repozitářích.
+*                   @matejsev
+/.github/           @matejsev
+/src/bezpecnost.js  @matejsev
+/src/api.js         @matejsev
+/SECURITY.md        @matejsev

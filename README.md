@@ -1,0 +1,32 @@
+# Projekt manager
+
+Monitoring, návštěvnost, zpětná vazba a chyby **všech projektů na jednom místě** – fotbal-ai, akcni-kuchar
+a kdy-zapnout. Běží zdarma na Cloudflaru (Worker + databáze D1), upozornění posílá do mobilu přes ntfy.
+
+| Co Projekt manager dělá | Jak často |
+|---|---|
+| kontroluje weby zvenku: stránka, data projektu, běžící verze (`/version.json`) | každých 5 min |
+| hlídá servery (signál „žiju“ z fotbal-ai a akcni-kuchar) a nasazení (výsledek, automatický návrat) | průběžně |
+| GitHub: selhané Actions na `main`, otevřené PR (Dependabot), issues, vydání | každých 15 min |
+| návštěvnost z GoatCounteru (24 h / 7 dní) | každou hodinu |
+| zpětná vazba z webů (formulář `/f/<projekt>`) a chyby JavaScriptu z prohlížečů | hned → ntfy |
+| ranní přehled do mobilu | 7:00 |
+
+Výpadek se ohlásí až po **dvou** kontrolách po sobě (žádné poplachy kvůli jednomu pomalému požadavku),
+obnova hned. Přehled: `https://projekt-manager.tachynous.workers.dev` (přihlášení heslem).
+
+## Rychlý start
+
+```bash
+make setup     # npm ci, prohlížeč pro e2e, pre-commit
+make dev       # http://localhost:8787 (heslo „test“, lokální databáze)
+make check     # lint + testy (to samé, co CI)
+make e2e       # celý Projekt manager v prohlížeči přes wrangler dev
+```
+
+Nasazení: Cloudflare nasadí sám po každém commitu do `main`. Poprvé: [docs/POSTUP.md](docs/POSTUP.md).
+
+## Dokumentace
+
+[docs/README.md](docs/README.md) – architektura, provoz, vývoj, předávací dokument. Společný standard všech
+projektů: [docs/REPO-STANDARD.md](docs/REPO-STANDARD.md).
