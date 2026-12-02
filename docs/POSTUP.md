@@ -2,6 +2,12 @@
 
 Nejnovější verze nahoře. Běžné změny nasazuje Cloudflare sám po každém commitu do `main`.
 
+## 1.0.1 – ESLint 10
+
+`git push` a tag; Cloudflare nasadí sám.
+
+---
+
 ## 1.0.0 – první nasazení (jednou, ~20 min)
 
 1. **Repozitář:** GitHub → New repository `projekt-manager` (soukromý stačí) → nahrát obsah zipu → push do `main`.

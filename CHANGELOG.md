@@ -6,6 +6,11 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.0.1] - 2026-12-02
+
+### Změněno
+- ESLint 10 (stejně jako kdy-zapnout a fotbal-ai).
+
 ## [1.0.0] - 2026-12-02
 ### Přidáno
 - Přehled všech projektů na jedné stránce (bez JavaScriptu, světlý i tmavý vzhled, mobil): stav webů, dostupnost

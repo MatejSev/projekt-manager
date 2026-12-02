@@ -1,7 +1,7 @@
 # Projekt manager – předávací dokument
 
 > Celý projekt na jednom místě: pro nového vývojáře nebo AI asistenta v novém chatu. Společná pravidla všech
-> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.0.0.
+> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.0.1.
 
 ## Co to je
 

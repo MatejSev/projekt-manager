@@ -22,7 +22,7 @@ async function celkem(kod, token, od) {
 
 /** { projekt: { kod, den, tyden } | { kod, chyba } } – návštěvníci za posledních 24 h a 7 dní. */
 export async function navstevnost(env, nyni) {
-  let nastaveni = {};
+  let nastaveni;
   try { nastaveni = JSON.parse(env.GOATCOUNTER || '{}'); } catch { return {}; }
   const out = {};
   await Promise.all(Object.entries(nastaveni).map(async ([projekt, { kod, token } = {}]) => {
