@@ -11,7 +11,7 @@ import { cti, uklid, zapis, zajistiSchema } from './db.js';
 import { praha, pred } from './cas.js';
 import { zkontroluj } from './kontroly.js';
 import { prechod } from './stav.js';
-import { stavRepozitare, zmenyWorkflow } from './github.js';
+import { porovnejNasazeni, stavRepozitare, zmenyWorkflow } from './github.js';
 import { navstevnost } from './navstevnost.js';
 import { PROJEKTY, REPOZITARE } from './projekty.js';
 import { upozorni } from './upozorneni.js';
@@ -65,7 +65,14 @@ export async function nactiGithub(env, nyni) {
   const repozitare = [];
   let chyba = null;
   for (const repo of REPOZITARE) {
-    try { repozitare.push(await stavRepozitare(env, repo)); } catch (e) { chyba = String(e.message || e); repozitare.push({ repo, chybi: true }); }
+    try { repozitare.push(await stavRepozitare(env, repo, nyni)); } catch (e) { chyba = String(e.message || e); repozitare.push({ repo, chybi: true }); }
+  }
+  // běží na webu poslední kód? (nasazený commit z /version.json vs. main; změny jen v datech nevadí)
+  for (const p of PROJEKTY.filter((x) => x.nasazeni === 'commit')) {
+    const r = repozitare.find((x) => x.repo === p.repo);
+    const revize = (await cti(env.DB, `posledni:${p.id}`, null))?.verze?.revize;
+    if (!r || r.chybi || !revize) continue;
+    try { r.nasazeni = { revize: String(revize).slice(0, 7), ...(await porovnejNasazeni(env, p.repo, revize, p.datove)) }; } catch { /* příště */ }
   }
   await zapis(env.DB, 'github', { ts: nyni, repozitare, chyba });
   const { zmeny, stav } = zmenyWorkflow(repozitare, await cti(env.DB, 'workflowy', {}));

@@ -81,19 +81,40 @@ test('feedback: kontrola vstupu', () => {
   assert.equal(overFeedback({ projekt: 'kdy-zapnout', zprava: 'ahoj', druh: 'nesmysl' }).data.druh, 'jine');
 });
 
-test('nasazení: commit / release / workflow', () => {
+test('nasazení: commit (compare) / release (semver)', () => {
   const kdy = PROJEKTY.find((p) => p.id === 'kdy-zapnout');
-  const repo = { commit: { sha: 'abcdef1', kdy: NYNI - 600 }, workflowy: [] };
+  const repo = { commit: { sha: 'abcdef1', kdy: NYNI - 600 } };
   assert.equal(vyhodnotNasazeni(kdy, { revize: 'abcdef1234' }, repo, NYNI).stav, 'ok');
-  assert.equal(vyhodnotNasazeni(kdy, { revize: '9999999' }, repo, NYNI).stav, 'bezi');
-  assert.equal(vyhodnotNasazeni(kdy, { revize: '9999999' }, repo, NYNI + 7200).stav, 'varovani');
+  assert.equal(vyhodnotNasazeni(kdy, { revize: '9999999' }, repo, NYNI).stav, 'nevi');          // zatím bez porovnání
+  const jenData = { ...repo, nasazeni: { revize: '9999999', aktualni: true, jenData: true, pocet: 3 } };
+  assert.match(vyhodnotNasazeni(kdy, { revize: '9999999' }, jenData, NYNI).text, /jen data/);
+  const pozadu = { ...repo, nasazeni: { revize: '9999999', aktualni: false, pocet: 2, od: NYNI - 3 * 3600 } };
+  assert.equal(vyhodnotNasazeni(kdy, { revize: '9999999' }, pozadu, NYNI).stav, 'varovani');
+  assert.equal(vyhodnotNasazeni(kdy, { revize: '9999999' }, { ...pozadu, nasazeni: { ...pozadu.nasazeni, od: NYNI - 60 } }, NYNI).stav, 'bezi');
   const fotbal = PROJEKTY.find((p) => p.id === 'fotbal-ai');
   const rel = { vydani: { tag: 'v13.2.0', kdy: NYNI - 9000 } };
   assert.equal(vyhodnotNasazeni(fotbal, { verze: '13.2.0' }, rel, NYNI).stav, 'ok');
   assert.equal(vyhodnotNasazeni(fotbal, { verze: '13.1.0' }, rel, NYNI).stav, 'varovani');
-  const kuchar = PROJEKTY.find((p) => p.id === 'akcni-kuchar');
-  const kr = { commit: { sha: 'ffffff0', kdy: NYNI }, workflowy: [{ jmeno: 'Nasazení', stav: 'ok', commit: 'abcdef1', kdy: NYNI - 99 }] };
-  assert.equal(vyhodnotNasazeni(kuchar, { revize: 'abcdef1' }, kr, NYNI).stav, 'ok');            // novější commit jen s daty
+  assert.match(vyhodnotNasazeni(fotbal, { verze: '13.2.1' }, { vydani: { tag: 'v13.1.0', kdy: NYNI } }, NYNI).text, /Release/);
+});
+
+test('GitHub: aktuální selhání (main na posledním commitu, otevřené PR, Dependabot 24 h, poslední vydání)', async () => {
+  const { analyzujBehy } = await import('../src/github.js');
+  const run = (o) => ({ status: 'completed', created_at: iso(NYNI - 600), updated_at: iso(NYNI - 600), head_sha: 'aaa', event: 'push', ...o });
+  const a = analyzujBehy([
+    run({ id: 1, name: 'CI', head_branch: 'dependabot/x', event: 'pull_request', conclusion: 'failure' }),
+    run({ id: 2, name: 'Nasazení', head_branch: 'main', conclusion: 'startup_failure' }),
+    run({ id: 3, name: 'CI', head_branch: 'main', conclusion: 'failure', head_sha: 'stary', updated_at: iso(NYNI - 3 * 86400) }),
+    run({ id: 4, name: 'uv in /. for soupsieve - Update #2', head_branch: 'main', event: 'dynamic', conclusion: 'failure' }),
+    run({ id: 5, name: 'uv in /. for soupsieve - Update #1', head_branch: 'main', event: 'dynamic', conclusion: 'failure' }),
+    run({ id: 6, name: 'Vydání', head_branch: 'v1.1.2', conclusion: 'startup_failure' }),
+    run({ id: 7, name: 'Vydání', head_branch: 'v1.1.1', conclusion: 'failure' }),
+    run({ id: 8, name: 'CI', head_branch: 'zavreny-pr', event: 'pull_request', conclusion: 'failure' }),
+  ], { prs: [{ number: 17, title: 'bump uv', head: { ref: 'dependabot/x' } }], hlavniSha: 'aaa', nyni: NYNI });
+  assert.deepEqual(a.selhane.map((x) => x.id).sort(), [1, 2, 4, 6]);
+  assert.equal(a.prCi['dependabot/x'], 'chyba');
+  assert.equal(a.selhane.find((x) => x.id === 1).pr, 17);
+  assert.equal(a.selhane.find((x) => x.id === 4).jmeno, 'uv in /. for soupsieve');
 });
 
 test('server: ticho a problém', () => {
@@ -286,21 +307,6 @@ test('návštěvnost: GoatCounter podle projektu, bez událostí', async () => {
 });
 
 // ── stažení chyb pro AI ──
-test('export: vybírá jen nejnovější selhané běhy main / otevřených PR / posledního vydání', async () => {
-  const { vyberSelhane } = await import('../src/export.js');
-  const b = (name, head_branch, conclusion, id) => ({ id, name, head_branch, conclusion, status: 'completed', created_at: '' });
-  const vybrane = vyberSelhane([
-    b('CI', 'main', 'success', 1),                 // nejnovější CI na main zelené → starší selhání se nehlásí
-    b('CI', 'main', 'failure', 2),
-    b('CI', 'dependabot/x', 'failure', 3),         // otevřený PR
-    b('CI', 'stara-vetev', 'failure', 4),          // zavřený PR
-    b('Vydání', 'v1.0.1', 'failure', 5),
-    b('Vydání', 'v1.0.0', 'failure', 6),           // starší vydání
-    b('Dependabot', 'main', 'failure', 7),
-  ], new Set(['dependabot/x']));
-  assert.deepEqual(vybrane.map((x) => x.id).sort(), [3, 5, 7]);
-});
-
 test('export: log se ořízne kolem chyby, bez časů a úklidu', async () => {
   const { orizniLog } = await import('../src/export.js');
   const log = [
@@ -330,6 +336,7 @@ test('Worker: /export/chyby.md stáhne Markdown s GitHub logem', async () => {
       }] : [] });
     }
     if (u.includes('/pulls?')) return Response.json([]);
+    if (u.includes('/commits/main')) return Response.json({ sha: 'abcdef123' });
     if (u.includes('/runs/9/jobs')) return Response.json({ jobs: [{ id: 77, name: 'Testy (Python 3.12)', conclusion: 'failure', steps: [{ name: 'pytest', conclusion: 'failure' }] }] });
     if (u.includes('/jobs/77/logs')) return new Response('2026-12-03T01:00:00Z FAILED tests/test_repo.py::test_dependencies\n##[error]Process completed with exit code 1.');
     return new Response('nenalezeno', { status: 404 });
@@ -347,4 +354,28 @@ test('Worker: /export/chyby.md stáhne Markdown s GitHub logem', async () => {
     globalThis.fetch = puvodni;
   }
   assert.equal((await worker.fetch(pozadavek('/export/chyby.md'), env)).status, 401);
+});
+
+test('Worker: detail projektu, graf odezvy, CSP', async () => {
+  const env = prostredi();
+  const c = await prihlas(env);
+  const { zajistiSchema } = await import('../src/db.js');
+  await zajistiSchema(env.DB);
+  const nyni = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < 5; i++) {
+    await env.DB.prepare('INSERT INTO kontroly (projekt, ts, stav, ms, detail, verze) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind('kdy-zapnout', nyni - i * 300, i === 2 ? 'vypadek' : 'ok', 200 + i * 10, 'ceny na dnes', '1.2.1').run();
+  }
+  const r = await worker.fetch(pozadavek('/p/kdy-zapnout', { headers: { cookie: c } }), env);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
+  const t = await r.text();
+  assert.match(t, /<svg class="graf"/);
+  assert.match(t, /class="t-vypadek"/);
+  assert.match(t, /Posledních 5 kontrol/);
+  assert.match(t, /rel="manifest"/);
+  assert.equal((await worker.fetch(pozadavek('/p/neexistuje', { headers: { cookie: c } }), env)).status, 404);
+  const p = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
+  assert.match(p, /weby v pořádku/);
+  assert.match(p, /href="\/p\/kdy-zapnout"/);
 });

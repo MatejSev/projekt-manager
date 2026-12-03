@@ -16,6 +16,15 @@ a kdy-zapnout. Běží zdarma na Cloudflaru (Worker + databáze D1), upozorněn�
 Výpadek se ohlásí až po **dvou** kontrolách po sobě (žádné poplachy kvůli jednomu pomalému požadavku),
 obnova hned. Přehled: `https://projekt-manager.tachynous.workers.dev` (přihlášení heslem).
 
+## Aplikace v počítači a v mobilu
+
+Projekt manager jde nainstalovat jako aplikace (vlastní okno, ikona na ploše / v nabídce Start, bez lišty prohlížeče):
+- **Windows / Mac / Linux** (Chrome, Edge): otevři přehled → tlačítko **Nainstalovat aplikaci** v hlavičce (nebo ikona ⊕
+  v adresním řádku).
+- **Android** (Chrome): menu ⋮ → **Nainstalovat aplikaci**. **iPhone** (Safari): Sdílet → **Přidat na plochu**.
+
+Upozornění dál chodí do aplikace ntfy.
+
 ## Rychlý start
 
 ```bash

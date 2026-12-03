@@ -11,37 +11,19 @@
 // Limit Workeru zdarma: 50 požadavků ven na jedno spuštění → GitHub
 // max. 4 + 4 seznamy + 10 jobů + 10 logů.
 // ───────────────────────────────────────────────────────────────
-import { gh, ghText } from './github.js';
+import { analyzujBehy, gh, ghText } from './github.js';
 import { kdy, prahaDatum } from './cas.js';
 import { PROJEKTY, REPOZITARE } from './projekty.js';
 import { souhrn } from './souhrn.js';
 
 const SELHANI = new Set(['failure', 'timed_out', 'startup_failure', 'action_required']);
 const MAX_BEHU = 10;
-const VERZE_TAG = /^v\d+\.\d+\.\d+/;
 
-/**
- * Z běhů za poslední dny vybere ty, jejichž NEJNOVĚJŠÍ běh (stejný workflow + větev) selhal –
- * opravené (po selhání přišel zelený běh) se nehlásí. Větve zavřených PR a starší vydání se přeskočí.
- * @param {object[]} behy   GitHub workflow_runs (od nejnovějšího)
- * @param {Set<string>} otevreneVetve  větve otevřených PR
- */
-export function vyberSelhane(behy, otevreneVetve) {
-  const posledni = new Map();
-  let posledniVydani = null;
-  for (const b of behy || []) {
-    const vetev = b.head_branch || '';
-    if (VERZE_TAG.test(vetev)) {                     // běhy vydání: jen to nejnovější
-      if (!posledniVydani) posledniVydani = b;
-      continue;
-    }
-    if (vetev !== 'main' && !otevreneVetve.has(vetev)) continue;
-    const klic = `${b.name}|${vetev}`;
-    if (!posledni.has(klic)) posledni.set(klic, b);
-  }
-  const vysledek = [...posledni.values()];
-  if (posledniVydani) vysledek.push(posledniVydani);
-  return vysledek.filter((b) => b.status === 'completed' && SELHANI.has(b.conclusion));
+/** Zpětná kompatibilita pro testy: výběr aktuálních selhání (viz analyzujBehy v github.js). */
+export function vyberSelhane(behy, otevreneVetve, { hlavniSha = '', nyni } = {}) {
+  const prs = [...otevreneVetve].map((v, i) => ({ number: i + 1, title: v, head: { ref: v } }));
+  const ids = new Set(analyzujBehy(behy, { prs, hlavniSha, nyni }).selhane.map((x) => x.id));
+  return (behy || []).filter((b) => ids.has(b.id));
 }
 
 /** Log jobu zkrácený na to podstatné: bez časů a úklidu, okno kolem poslední chyby. */
@@ -61,36 +43,43 @@ export function orizniLog(text, { pred = 60, max = 120 } = {}) {
 
 async function githubCast(env, nyni) {
   if (!env.GITHUB_TOKEN) return ['_GitHub není propojený (tajemství GITHUB_TOKEN) – selhání z Actions tu chybí._'];
-  const od = new Date((nyni - 4 * 86400) * 1000).toISOString().slice(0, 10);
   const vybrane = [];
   const chyby = [];
   await Promise.all(REPOZITARE.map(async (repo) => {
     try {
-      const [behy, pr] = await Promise.all([
-        gh(env, `/repos/${repo}/actions/runs?per_page=80&created=%3E%3D${od}`),
+      const [behy, pr, commit] = await Promise.all([
+        gh(env, `/repos/${repo}/actions/runs?per_page=100`),
         gh(env, `/repos/${repo}/pulls?state=open&per_page=50`),
+        gh(env, `/repos/${repo}/commits/main`),
       ]);
-      const vetve = new Set((pr || []).map((p) => p.head?.ref).filter(Boolean));
-      const prPodleVetve = new Map((pr || []).map((p) => [p.head?.ref, p]));
-      for (const b of vyberSelhane(behy?.workflow_runs, vetve)) vybrane.push({ repo, beh: b, pr: prPodleVetve.get(b.head_branch) });
+      const podleId = new Map((behy?.workflow_runs || []).map((b) => [b.id, b]));
+      const prPodleCisla = new Map((pr || []).map((p) => [p.number, p]));
+      for (const s of analyzujBehy(behy?.workflow_runs, { prs: pr || [], hlavniSha: commit?.sha, nyni }).selhane) {
+        vybrane.push({ repo, beh: podleId.get(s.id), pr: s.pr ? prPodleCisla.get(s.pr) : null, jmeno: s.jmeno });
+      }
     } catch (e) {
       chyby.push(`- ${repo}: nepodařilo se načíst (${e.message})`);
     }
   }));
   vybrane.sort((a, b) => a.repo.localeCompare(b.repo) || b.beh.created_at.localeCompare(a.beh.created_at));
-  if (!vybrane.length && !chyby.length) return ['✅ Žádný workflow teď nehlásí chybu (posledních 4 dny, main, otevřené PR, poslední vydání).'];
+  if (!vybrane.length && !chyby.length) return ['✅ Žádný workflow teď nehlásí chybu (main, otevřené PR, Dependabot, poslední vydání).'];
 
   const out = [...chyby];
   let repo = '';
-  for (const [i, { repo: r, beh, pr }] of vybrane.entries()) {
+  for (const [i, { repo: r, beh, pr, jmeno }] of vybrane.entries()) {
     if (r !== repo) { out.push(`\n### ${r}`); repo = r; }
     const kde = pr ? `PR #${pr.number} „${pr.title}“ (větev \`${beh.head_branch}\`)` : `větev \`${beh.head_branch}\``;
-    out.push(`\n#### ${beh.name} – ${kde}`, `- běh: ${beh.html_url} (${beh.event}, commit \`${(beh.head_sha || '').slice(0, 7)}\`, ${kdy(Math.floor(Date.parse(beh.updated_at) / 1000))}, výsledek: ${beh.conclusion})`);
+    out.push(`\n#### ${jmeno} – ${kde}`, `- běh: ${beh.html_url} (${beh.event}, commit \`${(beh.head_sha || '').slice(0, 7)}\`, ${kdy(Math.floor(Date.parse(beh.updated_at) / 1000))}, výsledek: ${beh.conclusion})`);
     if (i >= MAX_BEHU) { out.push('- _(log vynechán – limit požadavků; otevři běh na GitHubu)_'); continue; }
     try {
       const jobs = await gh(env, `/repos/${r}/actions/runs/${beh.id}/jobs?filter=latest&per_page=50`);
       const selhane = (jobs?.jobs || []).filter((j) => SELHANI.has(j.conclusion));
-      if (!selhane.length) { out.push('- žádný job se selháním (běh se možná vůbec nespustil – zkontroluj limit minut Actions)'); continue; }
+      if (!selhane.length) {
+        out.push(beh.conclusion === 'startup_failure'
+          ? '- workflow se vůbec nespustil (startup_failure): chyba v souboru workflow nebo oprávněních – např. volaný workflow (uses:) chce víc `permissions`, než mu volající job dává'
+          : '- žádný job se selháním (běh se nespustil – zkontroluj limit minut Actions)');
+        continue;
+      }
       for (const [k, job] of selhane.entries()) {
         const kroky = (job.steps || []).filter((s) => SELHANI.has(s.conclusion)).map((s) => s.name);
         out.push(`- **selhal job:** ${job.name}${kroky.length ? ` → krok: ${kroky.join(', ')}` : ''}`);

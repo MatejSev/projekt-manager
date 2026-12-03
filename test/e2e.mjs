@@ -37,6 +37,18 @@ const prohlizec = await chromium.launch(process.env.PW_CHROME ? { executablePath
   await ctx.close();
 }
 
+// instalace jako aplikace: manifest, ikony, service worker
+{
+  const ctx = await prohlizec.newContext();
+  const m = await ctx.request.get(`${BASE}/manifest.webmanifest`);
+  const manifest = m.ok() ? await m.json() : {};
+  check(manifest.display === 'standalone' && manifest.icons?.some((i) => i.sizes === '512x512'), 'manifest aplikace');
+  for (const cesta of ['/ikona-192.png', '/ikona-512.png', '/sw.js', '/app.js', '/offline.html']) {
+    check((await ctx.request.get(`${BASE}${cesta}`)).ok(), `soubor aplikace ${cesta}`);
+  }
+  await ctx.close();
+}
+
 // formulář zpětné vazby (jak ho uvidí návštěvník webu)
 {
   const ctx = await prohlizec.newContext(devices['iPhone 13']);
@@ -86,6 +98,10 @@ for (const [nazev, nastaveni] of [['desktop', { viewport: { width: 1366, height:
   await page.locator('#chyby').getByRole('button', { name: 'Vyřešeno' }).first().click();
   await page.locator('#chyby').getByText('Žádné otevřené chyby').waitFor();
   check(true, 'chyba: vyřešeno');
+  await page.locator('#p-kdy-zapnout').getByRole('link', { name: 'Detail' }).click();
+  await page.waitForURL(/\/p\/kdy-zapnout$/);
+  check(await page.getByRole('heading', { name: /Posledních \d+ kontrol/ }).isVisible(), 'detail projektu');
+  await page.goto(`${BASE}/`);
   const [stazeni] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Stáhnout chyby (pro AI)' }).click()]);
   const obsah = await (await import('node:fs/promises')).readFile(await stazeni.path(), 'utf8');
   check(/^chyby-\d{4}-\d\d-\d\d\.md$/.test(stazeni.suggestedFilename()) && obsah.includes('# Chyby k opravě'), 'stažení chyb pro AI');

@@ -2,6 +2,13 @@
 
 Nejnovější verze nahoře. Běžné změny nasazuje Cloudflare sám po každém commitu do `main`.
 
+## 1.2.0 – aplikace, detail projektů, přehlednější přehled
+
+`git push` a tag; Cloudflare nasadí sám (nově i složku `public/` s ikonami a manifestem – `assets` ve `wrangler.jsonc`).
+Pak v Chrome/Edge otevři přehled → **Nainstalovat aplikaci** (mobil: menu → Nainstalovat / Přidat na plochu).
+
+---
+
 ## 1.1.0 – Stáhnout chyby (pro AI)
 
 `git push` a tag; Cloudflare nasadí sám. Tlačítko je v hlavičce přehledu; logy z GitHub Actions potřebují v tokenu

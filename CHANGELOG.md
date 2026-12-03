@@ -6,6 +6,26 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.2.0] - 2026-12-03
+
+### Přidáno
+- **Instalace jako aplikace** (počítač i mobil): manifest, ikony, service worker a stránka „offline“; tlačítko
+  „Nainstalovat aplikaci“ v hlavičce (Chrome, Edge, Android), na iPhonu Sdílet → Přidat na plochu.
+- Přehled: horní dlaždice (weby, pozornost, červené workflowy, PR, chyby, feedback, návštěvníci), lepkavé menu sekcí,
+  graf odezvy za 24 h v každé kartě projektu.
+- **Detail projektu** (`/p/<projekt>`): graf odezvy, dostupnost po dnech (30 dní), verze a nasazení, GitHub, nasazení,
+  chyby, feedback, výpadky a posledních 50 kontrol.
+- GitHub: výsledek CI u každého pull requestu a seznam „teď červené“ (main na posledním commitu, otevřené PR, Dependabot,
+  poslední vydání) – stejná pravidla jako „Stáhnout chyby (pro AI)“.
+### Změněno
+- Kontrola nasazení porovnává nasazený commit s `main` přes GitHub compare: když se od něj změnila jen data
+  (`public/data/`, `data/offers/`), je nasazení aktuální (dřív „zaostává“ po každém commitu dat).
+- Verze vydání se porovnává číselně: běží-li novější verze než poslední GitHub Release, upozorní na selhaný workflow Vydání.
+- Export chyb: Dependabot úlohy sloučené podle balíčku, staré selhání na předchozích commitech main se nehlásí,
+  u „startup_failure“ vysvětlení příčiny.
+### Opraveno
+- Celkový stav „v pořádku“, i když ještě žádný web nebyl zkontrolován.
+
 ## [1.1.0] - 2026-12-03
 
 ### Přidáno

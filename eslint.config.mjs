@@ -9,5 +9,7 @@ export default [
     rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_' }] },
   },
   // e2e: page.evaluate() běží v prohlížeči
-  { files: ['test/e2e.mjs'], languageOptions: { globals: { ...globals.browser } } },
+  { files: ['test/e2e.mjs', 'public/app.js'], languageOptions: { globals: { ...globals.browser } } },
+  { files: ['public/sw.js'], languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } } },
+  { files: ['public/app.js'], languageOptions: { sourceType: 'script' } },
 ];

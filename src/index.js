@@ -12,15 +12,16 @@ import { limit, zajistiSchema } from './db.js';
 import { prahaDatum, ted } from './cas.js';
 import { chyba, cors, feedback, signal, udalost } from './api.js';
 import { cookie, nastavCookie, overRelaci, otiskNavstevnika, stejne, stejnyPuvod, vytvorRelaci } from './bezpecnost.js';
-import { formular, prehled, prihlaseni } from './html.js';
+import { detail, formular, prehled, prihlaseni } from './html.js';
 import { hlidej, kontrolujWeby } from './hlidani.js';
 import { povolenyPuvod, projekt } from './projekty.js';
-import { souhrn } from './souhrn.js';
+import { detailProjektu, souhrn } from './souhrn.js';
 import { vypisChyb } from './export.js';
 import { VERZE } from './verze.js';
 
 const BEZPECNOST = {
-  'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  // skript jen z vlastní domény (/app.js: instalace aplikace, obnovování); žádné cizí zdroje
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'same-origin',              // no-referrer by u formulářů posílal Origin: null
@@ -93,6 +94,13 @@ async function zpracuj(request, env) {
   if (cesta === '/' && m === 'GET') {
     const nyni = ted();
     return html(prehled({ ...(await souhrn(env, nyni)), verze: VERZE }, nyni));
+  }
+  const pd = cesta.match(/^\/p\/([a-z0-9-]+)$/);
+  if (pd && m === 'GET') {
+    const p = projekt(pd[1]);
+    if (!p) return html('<p>Neznámý projekt.</p>', 404);
+    const nyni = ted();
+    return html(detail({ ...(await detailProjektu(env, p, nyni)), verze: VERZE }, nyni));
   }
   if (cesta === '/export/chyby.md' && m === 'GET') {
     const nyni = ted();

@@ -9,9 +9,9 @@
 //   server     název signálu „žiju“ ze serveru (jen projekty na domácím serveru)
 //   signalMin  po kolika minutách bez signálu ze serveru hlásit výpadek
 //   vlastniUpozorneni  server sám posílá upozornění (Projekt manager je nezdvojuje)
-//   nasazeni   jak poznat, že běží poslední verze: "commit" (web hlásí commit,
-//              porovná se s main, příp. s posledním úspěšným během nasazeniWorkflow)
-//              nebo "release" (verze = poslední vydání)
+//   nasazeni   jak poznat, že běží poslední verze: "commit" (commit z /version.json
+//              se porovná s main přes GitHub compare) nebo "release" (verze = poslední vydání)
+//   datove     cesty, jejichž změny nevyžadují nové nasazení (data v gitu)
 //   puvody     další adresy, ze kterých smí web posílat chyby a feedback
 // ───────────────────────────────────────────────────────────────
 
@@ -37,7 +37,7 @@ export const PROJEKTY = [
     server: 'akcni-kuchar-server',
     signalMin: 150,            // akcni-job@update posílá signál každou hodinu
     nasazeni: 'commit',
-    nasazeniWorkflow: 'Nasazení',   // commity s akcemi z letáků web nemění → srovnat s posledním sestavením obrazů
+    datove: ['data/offers/'],  // denní akce z letáků obraz nemění
     puvody: [],
   },
   {
@@ -47,6 +47,7 @@ export const PROJEKTY = [
     repo: 'MatejSev/kdy-zapnout',
     kontrola: 'kdyzapnout',
     nasazeni: 'commit',
+    datove: ['public/data/'],  // denní ceny doplňuje Worker sám, nové nasazení nepotřebují
     puvody: ['https://matejsev.github.io'],   // záloha na GitHub Pages
   },
 ];
