@@ -6,6 +6,13 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.1.0] - 2026-12-03
+
+### Přidáno
+- Tlačítko **Stáhnout chyby (pro AI)** (`/export/chyby.md`): jeden Markdown soubor se vším, co je teď špatně – poslední
+  selhaný běh každého workflow (main, otevřené PR, Dependabot, poslední vydání) s krokem a useknutým logem kolem chyby,
+  stav webů, servery, nasazení s návratem, chyby z prohlížečů a nahlášené chyby. Vložit do chatu s AI.
+
 ## [1.0.1] - 2026-12-02
 
 ### Změněno

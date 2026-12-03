@@ -2,6 +2,13 @@
 
 Nejnovější verze nahoře. Běžné změny nasazuje Cloudflare sám po každém commitu do `main`.
 
+## 1.1.0 – Stáhnout chyby (pro AI)
+
+`git push` a tag; Cloudflare nasadí sám. Tlačítko je v hlavičce přehledu; logy z GitHub Actions potřebují v tokenu
+`GITHUB_TOKEN` oprávnění **Actions: Read-only** (už ho má, pokud jsi token dělal podle 1.0.0).
+
+---
+
 ## 1.0.1 – ESLint 10
 
 `git push` a tag; Cloudflare nasadí sám.

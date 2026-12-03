@@ -86,6 +86,9 @@ for (const [nazev, nastaveni] of [['desktop', { viewport: { width: 1366, height:
   await page.locator('#chyby').getByRole('button', { name: 'Vyřešeno' }).first().click();
   await page.locator('#chyby').getByText('Žádné otevřené chyby').waitFor();
   check(true, 'chyba: vyřešeno');
+  const [stazeni] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Stáhnout chyby (pro AI)' }).click()]);
+  const obsah = await (await import('node:fs/promises')).readFile(await stazeni.path(), 'utf8');
+  check(/^chyby-\d{4}-\d\d-\d\d\.md$/.test(stazeni.suggestedFilename()) && obsah.includes('# Chyby k opravě'), 'stažení chyb pro AI');
   await page.getByRole('button', { name: 'Odhlásit' }).click();
   check(await page.getByLabel('Heslo').isVisible(), 'odhlášení');
   await ctx.close();

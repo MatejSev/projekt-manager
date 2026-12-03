@@ -15,6 +15,12 @@ nebo místo problému.
 | 🐞 *nová chyba v prohlížeči* | JavaScript na webu spadl návštěvníkovi | přehled → Chyby → zpráva + soubor:řádek; po opravě „Vyřešeno“ (vrátí-li se, přijde znovu) |
 | ☀️ *ranní přehled* (7:00) | souhrn: dostupnost, návštěvnost, co čeká | **když nepřijde, nefunguje Projekt manager** → níže |
 
+## Oprava chyb s AI
+
+V přehledu **Stáhnout chyby (pro AI)** → soubor `chyby-RRRR-MM-DD.md` vlož do chatu (ideálně v Projektu „ap“, kde
+jsou md soubory se standardem). Obsahuje odkazy na běhy, selhaný krok a výřez logu kolem chyby. Zastaralá selhání
+(po nich přišel zelený běh, zavřené PR, starší vydání) se do souboru nedávají.
+
 ## Projekt manager nefunguje
 
 1. `https://projekt-manager.tachynous.workers.dev/health` → má vrátit `{"ok":true,…}`.

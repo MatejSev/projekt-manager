@@ -284,3 +284,67 @@ test('návštěvnost: GoatCounter podle projektu, bez událostí', async () => {
     globalThis.fetch = puvodni;
   }
 });
+
+// ── stažení chyb pro AI ──
+test('export: vybírá jen nejnovější selhané běhy main / otevřených PR / posledního vydání', async () => {
+  const { vyberSelhane } = await import('../src/export.js');
+  const b = (name, head_branch, conclusion, id) => ({ id, name, head_branch, conclusion, status: 'completed', created_at: '' });
+  const vybrane = vyberSelhane([
+    b('CI', 'main', 'success', 1),                 // nejnovější CI na main zelené → starší selhání se nehlásí
+    b('CI', 'main', 'failure', 2),
+    b('CI', 'dependabot/x', 'failure', 3),         // otevřený PR
+    b('CI', 'stara-vetev', 'failure', 4),          // zavřený PR
+    b('Vydání', 'v1.0.1', 'failure', 5),
+    b('Vydání', 'v1.0.0', 'failure', 6),           // starší vydání
+    b('Dependabot', 'main', 'failure', 7),
+  ], new Set(['dependabot/x']));
+  assert.deepEqual(vybrane.map((x) => x.id).sort(), [3, 5, 7]);
+});
+
+test('export: log se ořízne kolem chyby, bez časů a úklidu', async () => {
+  const { orizniLog } = await import('../src/export.js');
+  const log = [
+    ...Array.from({ length: 200 }, (_, i) => `2026-12-03T01:00:00.0000000Z řádek ${i}`),
+    '2026-12-03T01:00:01.0000000Z FAILED tests/test_repo.py::test_x - AssertionError',
+    '2026-12-03T01:00:01.0000000Z ##[error]Process completed with exit code 1.',
+    '2026-12-03T01:00:01.0000000Z Post job cleanup.',
+    '2026-12-03T01:00:01.0000000Z git version 2.56.1',
+  ].join('\n');
+  const o = orizniLog(log);
+  assert.match(o, /FAILED tests\/test_repo.py/);
+  assert.doesNotMatch(o, /2026-12-03T/);
+  assert.doesNotMatch(o, /git version/);
+  assert.ok(o.split('\n').length <= 70);
+});
+
+test('Worker: /export/chyby.md stáhne Markdown s GitHub logem', async () => {
+  const env = prostredi({ GITHUB_TOKEN: 'gh' });
+  const c = await prihlas(env);
+  const puvodni = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes('/actions/runs?')) {
+      return Response.json({ workflow_runs: u.includes('akcni-kuchar') ? [{
+        id: 9, name: 'CI', head_branch: 'main', event: 'push', status: 'completed', conclusion: 'failure',
+        head_sha: 'abcdef123', html_url: 'https://github.com/x/run/9', created_at: '2026-12-03T01:00:00Z', updated_at: '2026-12-03T01:05:00Z',
+      }] : [] });
+    }
+    if (u.includes('/pulls?')) return Response.json([]);
+    if (u.includes('/runs/9/jobs')) return Response.json({ jobs: [{ id: 77, name: 'Testy (Python 3.12)', conclusion: 'failure', steps: [{ name: 'pytest', conclusion: 'failure' }] }] });
+    if (u.includes('/jobs/77/logs')) return new Response('2026-12-03T01:00:00Z FAILED tests/test_repo.py::test_dependencies\n##[error]Process completed with exit code 1.');
+    return new Response('nenalezeno', { status: 404 });
+  };
+  try {
+    const r = await worker.fetch(pozadavek('/export/chyby.md', { headers: { cookie: c } }), env);
+    assert.equal(r.status, 200);
+    assert.match(r.headers.get('content-disposition'), /attachment; filename="chyby-\d{4}-\d\d-\d\d\.md"/);
+    const t = await r.text();
+    assert.match(t, /# Chyby k opravě/);
+    assert.match(t, /### MatejSev\/akcni-kuchar/);
+    assert.match(t, /selhal job:\*\* Testy \(Python 3.12\) → krok: pytest/);
+    assert.match(t, /FAILED tests\/test_repo.py::test_dependencies/);
+  } finally {
+    globalThis.fetch = puvodni;
+  }
+  assert.equal((await worker.fetch(pozadavek('/export/chyby.md'), env)).status, 401);
+});

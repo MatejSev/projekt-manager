@@ -1,7 +1,7 @@
 # Projekt manager – předávací dokument
 
 > Celý projekt na jednom místě: pro nového vývojáře nebo AI asistenta v novém chatu. Společná pravidla všech
-> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.0.1.
+> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.1.0.
 
 ## Co to je
 
@@ -31,6 +31,7 @@ nasazení (token `INGEST_TOKEN`).
 | `POST /api/feedback` | server (Bearer), web (CORS), formulář | `{projekt, druh:"chyba"\|"napad"\|"pochvala"\|"jine", zprava (3–3000), email?, stranka?}`; přijme i `kind`/`message`/`page` |
 | `POST /api/chyba` | prohlížeč (CORS, `text/plain` přes sendBeacon) | `{projekt, zprava, zdroj?, stranka?}` → `204` |
 | `GET /f/<projekt>` | návštěvníci | formulář zpětné vazby |
+| `GET /export/chyby.md` (přihlášení) | ty | všechny aktuální chyby v Markdownu pro AI (tlačítko v přehledu) |
 | `GET /version.json` (na webu projektu) | Projekt manager čte | `{"verze":"1.2.0","revize":"<sha>","sestaveno":"<ISO>"}` |
 
 Povolené adresy webů (CORS) = `web` a `puvody` v `src/projekty.js`.

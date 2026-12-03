@@ -11,6 +11,7 @@ a kdy-zapnout. Běží zdarma na Cloudflaru (Worker + databáze D1), upozorněn�
 | návštěvnost z GoatCounteru (24 h / 7 dní) | každou hodinu |
 | zpětná vazba z webů (formulář `/f/<projekt>`) a chyby JavaScriptu z prohlížečů | hned → ntfy |
 | ranní přehled do mobilu | 7:00 |
+| **Stáhnout chyby (pro AI)** – vše, co je špatně, i s logy z GitHub Actions, v jednom `.md` | na tlačítko |
 
 Výpadek se ohlásí až po **dvou** kontrolách po sobě (žádné poplachy kvůli jednomu pomalému požadavku),
 obnova hned. Přehled: `https://projekt-manager.tachynous.workers.dev` (přihlášení heslem).

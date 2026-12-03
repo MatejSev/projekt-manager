@@ -29,7 +29,7 @@ h1{font-size:22px;margin:0}h2{font-size:17px;margin:26px 0 10px}h3{font-size:16p
 ul.seznam{list-style:none;margin:0;padding:0}ul.seznam li{padding:9px 0;border-top:1px solid var(--okraj)}ul.seznam li:first-child{border-top:0}
 .akce{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button,.tlacitko{font:inherit;border:1px solid var(--okraj);background:var(--karta);color:var(--text);border-radius:8px;padding:6px 12px;cursor:pointer;text-decoration:none}
-button.hlavni{background:var(--modra);border-color:var(--modra);color:#fff}
+button.hlavni,a.tlacitko.hlavni{background:var(--modra);border-color:var(--modra);color:#fff}
 form.inline{display:inline}
 .pozornost li{display:flex;gap:10px;align-items:baseline}
 textarea,input[type=text],input[type=email],input[type=password]{width:100%;font:inherit;padding:9px;border:1px solid var(--okraj);border-radius:8px;background:var(--karta);color:var(--text)}
@@ -132,7 +132,8 @@ ${r.vydani ? `<p class="slabe mala">vydání ${e(r.vydani.tag)} · ${e(kdy(r.vyd
 
   return stranka(`Projekt manager – ${STAV_TEXT[nejhorsi]}`, `<header class="lista"><div><h1>Projekt manager ${stitek(nejhorsi)}</h1>
 <span class="slabe mala">obnovuje se každou minutu · poslední kontrola ${e(pred(data.posledniKontrola, nyni))}</span></div>
-<div class="akce"><form class="inline" method="post" action="/zkontrolovat"><button type="submit">Zkontrolovat teď</button></form>
+<div class="akce"><a class="tlacitko hlavni" href="/export/chyby.md" download title="Všechny chyby (GitHub Actions s logy, weby, servery, nasazení, prohlížeče) v jednom souboru – vlož ho do chatu s AI">Stáhnout chyby (pro AI)</a>
+<form class="inline" method="post" action="/zkontrolovat"><button type="submit">Zkontrolovat teď</button></form>
 <form class="inline" method="post" action="/odhlaseni"><button type="submit">Odhlásit</button></form></div></header>
 <section><h2>Vyžaduje pozornost</h2><div class="karta">${poz}</div></section>
 <section><h2>Projekty</h2><div class="mrizka">${projekty.map((x) => kartaProjektu(x.p, x.d, nyni)).join('')}</div></section>

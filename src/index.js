@@ -16,6 +16,7 @@ import { formular, prehled, prihlaseni } from './html.js';
 import { hlidej, kontrolujWeby } from './hlidani.js';
 import { povolenyPuvod, projekt } from './projekty.js';
 import { souhrn } from './souhrn.js';
+import { vypisChyb } from './export.js';
 import { VERZE } from './verze.js';
 
 const BEZPECNOST = {
@@ -92,6 +93,14 @@ async function zpracuj(request, env) {
   if (cesta === '/' && m === 'GET') {
     const nyni = ted();
     return html(prehled({ ...(await souhrn(env, nyni)), verze: VERZE }, nyni));
+  }
+  if (cesta === '/export/chyby.md' && m === 'GET') {
+    const nyni = ted();
+    const text = await vypisChyb(env, nyni, { bezGithubu: url.searchParams.get('github') === '0' });
+    return new Response(text, { headers: {
+      'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+      'content-disposition': `attachment; filename="chyby-${prahaDatum(nyni)}.md"`,
+    } });
   }
   if (cesta === '/api/prehled' && m === 'GET') {
     const s = await souhrn(env, ted());

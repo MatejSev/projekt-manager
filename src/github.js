@@ -10,19 +10,25 @@ import { zIso } from './cas.js';
 
 const API = 'https://api.github.com';
 
-async function gh(env, cesta) {
-  const r = await fetch(`${API}${cesta}`, {
-    headers: {
-      authorization: `Bearer ${env.GITHUB_TOKEN}`,
-      accept: 'application/vnd.github+json',
-      'x-github-api-version': '2022-11-28',
-      'user-agent': 'Projekt manager/1.0',
-    },
-    signal: AbortSignal.timeout(10_000),
-  });
+const hlavicky = (env) => ({
+  authorization: `Bearer ${env.GITHUB_TOKEN}`,
+  accept: 'application/vnd.github+json',
+  'x-github-api-version': '2022-11-28',
+  'user-agent': 'Projekt manager/1.0',
+});
+
+export async function gh(env, cesta) {
+  const r = await fetch(`${API}${cesta}`, { headers: hlavicky(env), signal: AbortSignal.timeout(10_000) });
   if (r.status === 404) return null;
   if (!r.ok) throw new Error(`GitHub ${cesta}: ${r.status}`);
   return r.json();
+}
+
+/** Textová odpověď (logy jobů – GitHub přesměruje na dočasný odkaz, fetch ho následuje). */
+export async function ghText(env, cesta) {
+  const r = await fetch(`${API}${cesta}`, { headers: hlavicky(env), signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.text();
 }
 
 /** Z posledních běhů na main vybere nejnovější běh každého workflow. */
