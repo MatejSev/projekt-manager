@@ -34,7 +34,7 @@ const prohlizec = await chromium.launch(process.env.PW_CHROME ? { executablePath
   });
   check(ch.status() === 204, 'chyba z povoleného webu přijata');
   check((await ctx.request.get(`${BASE}/__scheduled?cron=*/5+*+*+*+*`)).ok(), 'cron (kontrola webů) proběhl');
-  const zdravi = await (await ctx.request.get(`${BASE}/health`)).json();
+  let zdravi = {}; for (let i = 0; i < 90; i++) { zdravi = await (await ctx.request.get(`${BASE}/health`)).json(); if (typeof zdravi.cron?.pred_s === 'number') break; await new Promise((r) => setTimeout(r, 500)); }
   check(zdravi.ok === true && typeof zdravi.cron?.pred_s === 'number', '/health: cron zaznamenaný');
   await ctx.close();
 }
