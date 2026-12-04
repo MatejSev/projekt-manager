@@ -6,6 +6,42 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.3.0] - 2026-12-04
+
+### Přidáno
+- **Údržba (ztlumení upozornění)** projektu nebo všech projektů na 1 h / 8 h / do zítřka 7:00 – kontroly a výpadky se
+  zapisují dál, jen nechodí upozornění (web, server, nasazení). Po skončení přijde jedno upozornění, pokud projekt
+  pořád není v pořádku.
+- **Připomenutí dlouhého výpadku** každých 6 h, dokud trvá (noční upozornění se snadno přehlédne).
+- **Týdenní souhrn** v pondělí ráno: dostupnost, výpadky a jejich délka, nasazení, návštěvnost, zprávy a nové chyby za 7 dní.
+- **Sekce Systém** v přehledu: kdy a jak dlouho běžel cron a s jakými chybami, jestli se daří doručit upozornění
+  (tlačítko „Poslat zkušební“), limit GitHub API, která tajemství jsou nastavená (jen ano/ne), verze schématu.
+- **Hromadné akce:** „Vyřešit vše“ u chyb z prohlížečů a „Vyřídit vše“ u zpětné vazby (v detailu jen pro projekt).
+- Detail projektu: dostupnost za 30 dní; karta projektu ukazuje, od kdy trvá výpadek / varování.
+### Změněno
+- **Cron je odolný:** každý krok (weby, servery, GitHub, návštěvnost, přehled, úklid) běží zvlášť – chyba jednoho
+  nezastaví ostatní. Ranní přehled se při vynechaném běhu v 7:00 dožene do 12:00, úklid kdykoli později ten den.
+- **`/health` hlídá Projekt manager samotný:** HTTP 503, když cron neproběhl déle než 20 min nebo nejde databáze
+  (`scripts/healthcheck.py` vypíše důvod). Přehled v tu chvíli ukáže červený pruh.
+- **Šetrnost k limitům D1** (5 mil. přečtených řádků denně zdarma): dostupnost se počítá z hodinových souhrnů
+  (nová tabulka `dostupnost`, doplní se sama ze starých kontrol) a graf odezvy používá index podle času – otevřený
+  přehled dřív při každém obnovení procházel všechny kontroly za 40 dní.
+- Nové chyby JavaScriptu chodí do mobilu nejvýš 5× za hodinu na projekt (vadné nasazení nezahltí ntfy; v přehledu jsou všechny).
+- Návštěvnost z GoatCounteru se nenačítá ve stejném běhu jako GitHub (limit 50 požadavků ven na běh).
+- Nepodařené upozornění (síťová chyba, 5xx) se jednou zopakuje; trvalé selhání ntfy je vidět v „Vyžaduje pozornost“.
+- Export chyb pro AI obsahuje i problémy Projekt manageru samotného (cron, ntfy).
+### Bezpečnost
+- Podpis relace zahrnuje otisk hesla: **změna `PM_HESLO` odhlásí všechna zařízení**. Po nasazení 1.3.0 se jednou
+  přihlas znovu.
+- Limit přihlášení počítá jen špatná hesla (6 za 15 min), správné přihlášení ho nespotřebovává.
+- Přesměrování po akcích v přehledu jen na vlastní stránky (`/`, `/p/<projekt>`).
+### Opraveno
+- Nepřečtená těla odpovědí (data webu s chybou, GitHub 404/chyby) se uvolní – nedrží spojení (limit 6 najednou).
+- Počty chyb a nevyřízeného feedbacku v dlaždicích a menu jsou přesné i nad 40/50 záznamů.
+- Neplatný GitHub token nebo vyčerpaný limit API mají srozumitelnou hlášku; když se nenačte žádný repozitář, je to
+  chyba běhu cronu (vidět v sekci Systém).
+- „před 5 dny“ → „před 5 dní“.
+
 ## [1.2.0] - 2026-12-03
 
 ### Přidáno

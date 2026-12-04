@@ -20,17 +20,33 @@ const hlavicky = (env) => ({
   'user-agent': 'Projekt manager/1.0',
 });
 
+/** Poslední známý limit GitHub API (z hlaviček odpovědi) – ukazuje se v sekci Systém. */
+export const limitApi = { zbyva: null, reset: null };
+
+function zapamatujLimit(r) {
+  const zbyva = r.headers.get('x-ratelimit-remaining');
+  if (zbyva != null) {
+    limitApi.zbyva = Number(zbyva);
+    limitApi.reset = Number(r.headers.get('x-ratelimit-reset')) || null;
+  }
+}
+
 export async function gh(env, cesta) {
   const r = await fetch(`${API}${cesta}`, { headers: hlavicky(env), signal: AbortSignal.timeout(10_000) });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`GitHub ${cesta}: ${r.status}`);
+  zapamatujLimit(r);
+  if (r.status === 404) { await r.body?.cancel?.(); return null; }
+  if (!r.ok) {
+    await r.body?.cancel?.();
+    const vycerpano = (r.status === 403 || r.status === 429) && r.headers.get('x-ratelimit-remaining') === '0';
+    throw new Error(vycerpano ? 'GitHub: vyčerpaný limit API (zkusím později)' : r.status === 401 ? 'GitHub: neplatný token (GITHUB_TOKEN vypršel?)' : `GitHub ${cesta}: ${r.status}`);
+  }
   return r.json();
 }
 
 /** Textová odpověď (logy jobů – GitHub přesměruje na dočasný odkaz, fetch ho následuje). */
 export async function ghText(env, cesta) {
   const r = await fetch(`${API}${cesta}`, { headers: hlavicky(env), signal: AbortSignal.timeout(15_000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  if (!r.ok) { await r.body?.cancel?.(); throw new Error(`HTTP ${r.status}`); }
   return r.text();
 }
 

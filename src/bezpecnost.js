@@ -2,8 +2,9 @@
 // bezpecnost.js — přihlášení, podpisy, tokeny, otisky
 //
 // Přihlášení heslem (tajemství PM_HESLO) → podepsaná cookie (HMAC-SHA256
-// klíčem PM_KLIC) na 30 dní. Servery a GitHub posílají data s tokenem
-// INGEST_TOKEN. IP adresy se nikde neukládají – jen jejich otisk s denní solí.
+// klíčem PM_KLIC) na 30 dní; nové heslo zneplatní všechny relace. Servery
+// a GitHub posílají data s tokenem INGEST_TOKEN. IP adresy se nikde
+// neukládají – jen jejich otisk s denní solí.
 // ───────────────────────────────────────────────────────────────
 
 const enc = new TextEncoder();
@@ -30,16 +31,19 @@ export function stejne(a, b) {
 export const COOKIE = 'pm';
 export const PLATNOST_S = 30 * 86400;
 
-export async function vytvorRelaci(klic, nyni) {
+// Podpis relace zahrnuje otisk hesla: změna PM_HESLO odhlásí všechna zařízení (i ukradenou cookie).
+const obsahRelace = async (exp, heslo) => `relace:${exp}:${(await sha256(`pm-heslo:${heslo || ''}`)).slice(0, 16)}`;
+
+export async function vytvorRelaci(klic, nyni, heslo = '') {
   const exp = nyni + PLATNOST_S;
-  return `${exp}.${await hmac(klic, `relace:${exp}`)}`;
+  return `${exp}.${await hmac(klic, await obsahRelace(exp, heslo))}`;
 }
 
-export async function overRelaci(klic, hodnota, nyni) {
+export async function overRelaci(klic, hodnota, nyni, heslo = '') {
   if (!klic || !hodnota) return false;
   const [exp, podpis] = String(hodnota).split('.');
-  if (!exp || !podpis || Number(exp) < nyni) return false;
-  return stejne(podpis, await hmac(klic, `relace:${exp}`));
+  if (!exp || !podpis || !/^\d+$/.test(exp) || Number(exp) < nyni) return false;
+  return stejne(podpis, await hmac(klic, await obsahRelace(exp, heslo)));
 }
 
 export function cookie(request, jmeno = COOKIE) {

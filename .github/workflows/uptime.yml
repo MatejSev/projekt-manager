@@ -1,7 +1,7 @@
 name: Dostupnost webu
 # RUČNÍ záložní kontrola. Průběžně (každých 5 min) hlídá weby Projekt manager na Cloudflaru – nestojí minuty Actions.
 # Kontrola zvenku: /health a bezpečnostní hlavičky přihlašovací stránky.
-# Projekt manager sám sebe hlídat nemůže: když nepřijde ranní přehled do ntfy (7:00), spusť tuhle kontrolu.
+# /health vrací 503 i tehdy, když Worker odpovídá, ale cron neběží. Když nepřijde ranní přehled do ntfy (do 12:00), spusť tuhle kontrolu.
 # Při výpadku: jedno GitHub issue (e-mail) + ntfy do mobilu, po obnovení se issue samo zavře. Stejný mechanismus jako ve fotbal-ai a akcni-kuchar (docs/REPO-STANDARD.md).
 # Nastavení (Settings → Secrets and variables → Actions): proměnná SITE_URL, volitelně tajemství NTFY_URL.
 on:

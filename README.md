@@ -10,11 +10,12 @@ a kdy-zapnout. Běží zdarma na Cloudflaru (Worker + databáze D1), upozorněn�
 | GitHub: selhané Actions na `main`, otevřené PR (Dependabot), issues, vydání | každých 15 min |
 | návštěvnost z GoatCounteru (24 h / 7 dní) | každou hodinu |
 | zpětná vazba z webů (formulář `/f/<projekt>`) a chyby JavaScriptu z prohlížečů | hned → ntfy |
-| ranní přehled do mobilu | 7:00 |
+| ranní přehled do mobilu (v pondělí i týdenní souhrn) | 7:00 |
+| údržba: ztlumení upozornění projektu na 1 h / 8 h / do rána | na tlačítko |
 | **Stáhnout chyby (pro AI)** – vše, co je špatně, i s logy z GitHub Actions, v jednom `.md` | na tlačítko |
 
 Výpadek se ohlásí až po **dvou** kontrolách po sobě (žádné poplachy kvůli jednomu pomalému požadavku),
-obnova hned. Přehled: `https://projekt-manager.tachynous.workers.dev` (přihlášení heslem).
+obnova hned; trvá-li, připomene se každých 6 h. Stav Projekt manageru samotného ukazuje sekce **Systém** a `/health`. Přehled: `https://projekt-manager.tachynous.workers.dev` (přihlášení heslem).
 
 ## Aplikace v počítači a v mobilu
 

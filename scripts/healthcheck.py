@@ -4,7 +4,8 @@
 Návratový kód 0 = vše v pořádku, 1 = problém (výpis na stdout, Markdown pro GitHub issue).
 Spouští ho ručně .github/workflows/uptime.yml – stejné rozhraní jako ve fotbal-ai, akcni-kuchar a kdy-zapnout
 (docs/REPO-STANDARD.md). Jen standardní knihovna Pythonu; projekt jinak Python nepoužívá.
-Projekt manager hlídá ostatní projekty – sám sebe hlídat nemůže. Když spadne, přestanou chodit ranní přehledy do ntfy.
+Projekt manager hlídá ostatní projekty – sám sebe jen napůl: /health vrací 503, když cron déle než 20 min neproběhl
+nebo nejde databáze (tuhle kontrolu ale musí spustit někdo zvenku). Když spadne, přestanou chodit ranní přehledy do ntfy.
 """
 from __future__ import annotations
 
@@ -36,12 +37,15 @@ def main(base: str) -> int:
     lines = [f"## Projekt manager – kontrola {base}", ""]
     code, s, body, _ = get(f"{base}/health")
     try:
-        ok = code == 200 and json.loads(body).get("ok") is True
+        health = json.loads(body)
     except ValueError:
-        ok = False
-    lines.append(f"- `/health`: HTTP {code}, {s:.1f} s")
+        health = {}
+    ok = code == 200 and health.get("ok") is True
+    cron = health.get("cron") or {}
+    detail = f", cron před {cron['pred_s'] // 60} min" if isinstance(cron.get("pred_s"), int) else ""
+    lines.append(f"- `/health`: HTTP {code}, {s:.1f} s, verze {health.get('verze', '?')}{detail}")
     if not ok:
-        problems.append(f"/health neodpovídá správně (HTTP {code})")
+        problems.append(f"/health neodpovídá správně (HTTP {code}): {health.get('chyba') or 'neplatná odpověď'}")
     code, s, _, h = get(f"{base}/")
     lines.append(f"- přihlašovací stránka: HTTP {code}, {s:.1f} s")
     missing = [x for x in HEADERS if x not in h]

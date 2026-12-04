@@ -18,6 +18,9 @@ tlacitko?.addEventListener('click', async () => {
   tlacitko.hidden = true;
 });
 
+// jednorázová hláška (?ntfy=…) se při obnovení neopakuje
+if (location.search) history.replaceState(null, '', location.pathname + location.hash);
+
 // skrytá karta se neobnovuje (šetří baterii); po návratu se přehled hned načte znovu
 const meta = document.querySelector('meta[http-equiv="refresh"]');
 if (meta) {

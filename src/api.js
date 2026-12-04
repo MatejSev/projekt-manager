@@ -11,6 +11,10 @@ import { limit } from './db.js';
 import { jeManager, otiskChyby, otiskNavstevnika, overToken, stejne } from './bezpecnost.js';
 import { PROJEKTY, povolenyPuvod, projekt } from './projekty.js';
 import { upozorni } from './upozorneni.js';
+import { vUdrzbe } from './udrzba.js';
+
+/** Nové chyby JS do mobilu: max. tolik za hodinu na projekt (vadné nasazení jinak zahltí ntfy; v přehledu jsou všechny). */
+export const NTFY_CHYB_ZA_HODINU = 5;
 
 export const DRUHY = { chyba: 'Chyba', napad: 'Nápad', pochvala: 'Pochvala', jine: 'Jiné' };
 
@@ -106,7 +110,7 @@ export async function chyba(request, env) {
     await env.DB.prepare(`INSERT INTO chyby (otisk, projekt, zprava, zdroj, stranka, ua, prvni, posledni) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(otisk, p.id, zprava, zdroj, orez(v.stranka ?? v.page, 300), orez(request.headers.get('user-agent'), 200), nyni, nyni).run();
   }
-  if (!byla || byla.vyreseno) {
+  if ((!byla || byla.vyreseno) && (await limit(env.DB, `ntfy-chyba:${p.id}`, NTFY_CHYB_ZA_HODINU, 3600, nyni))) {
     await upozorni(env, {
       titulek: `🐞 ${p.nazev}: ${byla ? 'chyba se vrátila' : 'nová chyba v prohlížeči'}`,
       zprava: `${zprava}${zdroj ? `\n${zdroj}` : ''}`, priorita: 4, stitky: ['beetle'], odkaz: panel(env, '/#chyby'),
@@ -127,7 +131,7 @@ export async function udalost(request, env) {
   const nyni = ted();
   await env.DB.prepare(`INSERT INTO udalosti (projekt, ts, druh, stav, verze, revize, zprava) VALUES (?, ?, ?, ?, ?, ?, ?)`)
     .bind(p.id, nyni, druh, stav, orez(v.verze, 40), orez(v.revize ?? v.commit, 40), orez(v.zprava, 1000)).run();
-  if (stav === 'chyba' || stav === 'navrat') {
+  if ((stav === 'chyba' || stav === 'navrat') && !(await vUdrzbe(env.DB, p.id, nyni))) {
     await upozorni(env, {
       titulek: `${stav === 'chyba' ? '🔴' : '↩️'} ${p.nazev}: ${druh === 'nasazeni' ? (stav === 'chyba' ? 'nasazení selhalo' : 'nasazení vráceno') : druh}`,
       zprava: orez(v.zprava, 800) || `${v.verze || ''} ${v.revize || ''}`, priorita: stav === 'chyba' ? 5 : 4,
@@ -148,8 +152,9 @@ export async function signal(request, env, token, zdroj, fail) {
       ON CONFLICT(zdroj) DO UPDATE SET ts = excluded.ts, ok = excluded.ok, zprava = excluded.zprava`)
     .bind(zdroj, nyni, fail ? 0 : 1, zprava).run();
   // změna ok ↔ problém; server s vlastním monitoringem (fotbal fbx-health) upozorňuje sám – nezdvojovat
-  const vlastni = PROJEKTY.some((p) => p.server === zdroj && p.vlastniUpozorneni);
-  if (pred && Boolean(pred.ok) === Boolean(fail) && !vlastni) {
+  const p = PROJEKTY.find((x) => x.server === zdroj);
+  const vlastni = Boolean(p?.vlastniUpozorneni);
+  if (pred && Boolean(pred.ok) === Boolean(fail) && !vlastni && !(p && (await vUdrzbe(env.DB, p.id, nyni)))) {
     await upozorni(env, {
       titulek: fail ? `🔴 ${zdroj}: server hlásí problém` : `✅ ${zdroj}: server zase v pořádku`,
       zprava: (zprava || '').slice(0, 1500) || (fail ? 'kritický stav' : 'vše v pořádku'),

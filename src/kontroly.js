@@ -90,6 +90,7 @@ export async function zkontroluj(p, nyni, fetchFn = fetch) {
   if (d) {
     const odp = await stahni(`${p.web}${d.cesta}?pm=${nyni}`, fetchFn);
     if (odp.kod !== 200) {
+      await odp.r?.body?.cancel?.();                                     // nepřečtené tělo drží spojení (limit 6 najednou)
       stav = 'vypadek';
       detail.push(`${d.cesta}: ${odp.kod || odp.chyba}`);
     } else {

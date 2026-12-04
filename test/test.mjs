@@ -379,3 +379,230 @@ test('Worker: detail projektu, graf odezvy, CSP', async () => {
   assert.match(p, /weby v pořádku/);
   assert.match(p, /href="\/p\/kdy-zapnout"/);
 });
+
+// ── 1.3.0: spolehlivost cronu, údržba, souhrny, systém ──
+const praguePoUtc = (r, m, d, h, min = 0) => Math.floor(Date.UTC(r, m - 1, d, h, min) / 1000);   // UTC → sekundy
+
+/** Falešný internet: weby (volitelně dole), ntfy (zapisuje do pole), GitHub (volitelně padá). */
+function internet({ dole = () => false, ntfy = [], github = 'ok', ntfyStav = 200 } = {}) {
+  return async (url, init = {}) => {
+    const u = String(url);
+    if (u.startsWith('https://ntfy.example')) { ntfy.push(JSON.parse(init.body)); return new Response('{}', { status: ntfyStav }); }
+    if (u.startsWith('https://api.github.com')) {
+      if (github === 'chyba') throw new Error('GitHub spadl');
+      if (u.includes('/actions/runs?')) return Response.json({ workflow_runs: [] }, { headers: { 'x-ratelimit-remaining': '4990', 'x-ratelimit-reset': '1800000000' } });
+      if (u.includes('/commits/main')) return Response.json({ sha: 'abcdef1234', commit: { message: 'x', committer: { date: '2026-12-01T00:00:00Z' } } });
+      return Response.json([]);
+    }
+    const p = PROJEKTY.find((x) => u.startsWith(x.web));
+    if (p && dole(p.id)) return new Response('chyba', { status: 502 });
+    if (u.includes('/version.json')) return Response.json({ verze: '1.0.0', revize: 'abcdef1' });
+    if (u.includes('/data/meta.json')) return Response.json({ gen: new Date().toISOString(), days: [{ n: 3 }] });
+    if (u.includes('/data/latest.json')) {
+      const t = Math.floor(Date.now() / 1000);
+      return Response.json({ days: Object.fromEntries([-1, 0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [prahaDatum(t, i), { eur: Array(24).fill(90) }])) });
+    }
+    if (u.includes('/backend/api/status')) return Response.json({ recipes: 5000, offers: 100, offers_generated_at: new Date().toISOString() });
+    return new Response('<html>');
+  };
+}
+
+async function sInternetem(fake, fn) {
+  const puvodni = globalThis.fetch;
+  globalThis.fetch = fake;
+  try { return await fn(); } finally { globalThis.fetch = puvodni; }
+}
+
+test('migrace 2: hodinové souhrny se doplní ze starých kontrol', async () => {
+  const { MIGRACE, zajistiSchema } = await import('../src/db.js');
+  const db = d1();
+  for (const sql of MIGRACE[0]) await db.prepare(sql).run();
+  await db.prepare(`INSERT INTO meta (k, v) VALUES ('schema', '1')`).run();
+  for (const [ts, stav] of [[NYNI, 'ok'], [NYNI + 300, 'vypadek'], [NYNI + 600, 'varovani'], [NYNI + 7200, 'ok']]) {
+    await db.prepare('INSERT INTO kontroly (projekt, ts, stav, ms) VALUES (?, ?, ?, ?)').bind('kdy-zapnout', ts, stav, 100).run();
+  }
+  await zajistiSchema(db);
+  const r = (await db.prepare('SELECT * FROM dostupnost ORDER BY hodina').all()).results;
+  assert.deepEqual(r.map((x) => [x.n, x.ok, x.ms]), [[3, 2, 300], [1, 1, 100]]);
+  assert.equal((await db.prepare(`SELECT v FROM meta WHERE k = 'schema'`).first()).v, String(MIGRACE.length));
+  assert.ok(await db.prepare(`SELECT v FROM meta WHERE k = 'zalozeno'`).first());
+});
+
+test('dostupnost po pražských dnech (zima +1 h, léto +2 h)', async () => {
+  const { poDnech } = await import('../src/souhrn.js');
+  const h = (ts) => Math.floor(ts / 3600);
+  const dny = poDnech([
+    { hodina: h(praguePoUtc(2026, 12, 1, 22, 30)), n: 12, ok: 12 },   // 23:30 Praha 1. 12.
+    { hodina: h(praguePoUtc(2026, 12, 1, 23, 30)), n: 12, ok: 6 },    // 0:30 Praha 2. 12.
+    { hodina: h(praguePoUtc(2026, 7, 1, 22, 30)), n: 12, ok: 12 },    // 0:30 Praha 2. 7. (letní čas)
+  ]);
+  assert.deepEqual(dny.map((d) => [d.den, d.dostupnost]), [['2026-12-01', 1], ['2026-12-02', 0.5], ['2026-07-02', 1]]);
+});
+
+test('cron: chyba GitHubu nezastaví kontroly; běh se zaznamená; /health', async () => {
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal', GITHUB_TOKEN: 'gh' });
+  const { hlidej } = await import('../src/hlidani.js');
+  const ntfy = [];
+  const t = praguePoUtc(2026, 12, 2, 14, 0);                                                    // 15:00 Praha
+  await sInternetem(internet({ ntfy, github: 'chyba' }), () => hlidej(env, t * 1000));
+  const cron = JSON.parse((await env.DB.prepare(`SELECT v FROM meta WHERE k = 'cron'`).first()).v);
+  assert.equal(cron.ts, t);
+  assert.ok(cron.chyby.length >= 1);
+  assert.match(cron.chyby.join(), /GitHub/);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM kontroly').first()).n, PROJEKTY.length);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM dostupnost').first()).n, PROJEKTY.length);
+  // /health: cron je čerstvý (v testu „teď“ = skutečný čas, proto cron zapíšeme na teď)
+  const { zapis } = await import('../src/db.js');
+  await zapis(env.DB, 'cron', { ts: Math.floor(Date.now() / 1000), ms: 10, chyby: [] });
+  const ok = await worker.fetch(pozadavek('/health'), env);
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).ok, true);
+  await zapis(env.DB, 'cron', { ts: Math.floor(Date.now() / 1000) - 3600, ms: 10, chyby: [] });
+  const mlci = await worker.fetch(pozadavek('/health'), env);
+  assert.equal(mlci.status, 503);
+  assert.match((await mlci.json()).chyba, /cron naposledy/);
+  const c = await prihlas(env);
+  const prehled = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
+  assert.match(prehled, /class="banner"/);
+  assert.match(prehled, /id="system"/);
+});
+
+test('/health: čerstvě nasazený bez cronu je v pořádku, po 20 min bez cronu ne', async () => {
+  const env = prostredi();
+  assert.equal((await worker.fetch(pozadavek('/health'), env)).status, 200);
+  await env.DB.prepare(`UPDATE meta SET v = ? WHERE k = 'zalozeno'`).bind(String(Math.floor(Date.now() / 1000) - 3600)).run();
+  const r = await worker.fetch(pozadavek('/health'), env);
+  assert.equal(r.status, 503);
+  assert.match((await r.json()).chyba, /nikdy neproběhl/);
+  assert.equal((await worker.fetch(pozadavek('/health'), { ...env, DB: undefined })).status, 503);
+});
+
+test('cron: ranní přehled jednou denně (dožene do 12:00), v pondělí i týdenní souhrn; úklid jednou denně', async () => {
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
+  const { hlidej } = await import('../src/hlidani.js');
+  const ntfy = [];
+  const beh = (t) => sInternetem(internet({ ntfy }), () => hlidej(env, t * 1000));
+  await beh(praguePoUtc(2026, 12, 2, 5, 55));                                                   // 6:55 – ještě ne
+  assert.equal(ntfy.filter((n) => /☀️/.test(n.title)).length, 0);
+  await beh(praguePoUtc(2026, 12, 2, 8, 10));                                                   // 9:10 – 7:00 vypadlo, dožene
+  await beh(praguePoUtc(2026, 12, 2, 8, 15));
+  assert.equal(ntfy.filter((n) => /☀️/.test(n.title)).length, 1);
+  assert.equal(ntfy.filter((n) => /📊/.test(n.title)).length, 0);                                // středa
+  await beh(praguePoUtc(2026, 12, 3, 11, 0));                                                   // čtvrtek 12:00 – pozdě
+  assert.equal(ntfy.filter((n) => /☀️/.test(n.title)).length, 1);
+  await beh(praguePoUtc(2026, 12, 7, 6, 0));                                                    // pondělí 7:00
+  assert.equal(ntfy.filter((n) => /☀️/.test(n.title)).length, 2);
+  const tyden = ntfy.find((n) => /📊/.test(n.title));
+  assert.ok(tyden);
+  for (const p of PROJEKTY) assert.match(tyden.message, new RegExp(`${p.nazev}: dostupnost`));
+  assert.equal(JSON.parse((await env.DB.prepare(`SELECT v FROM meta WHERE k = 'uklid_den'`).first()).v), '2026-12-07');
+});
+
+test('údržba: výpadek se zapíše, ale nehlásí; po skončení jedno upozornění', async () => {
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
+  const c = await prihlas(env);
+  const r = await worker.fetch(pozadavek('/udrzba', {
+    method: 'POST', headers: { cookie: c, origin: URL_V, 'content-type': 'application/x-www-form-urlencoded' },
+    body: formData({ projekt: 'kdy-zapnout', minut: '60', zpet: '//zlo.example' }),
+  }), env);
+  assert.equal(r.status, 303);
+  assert.equal(r.headers.get('location'), '/#projekty');                                       // žádné přesměrování ven
+  const { hlidej } = await import('../src/hlidani.js');
+  const ntfy = [];
+  const nyni = Math.floor(Date.now() / 1000);
+  const dole = (id) => id === 'kdy-zapnout';
+  await sInternetem(internet({ ntfy, dole }), () => hlidej(env, nyni * 1000));
+  await sInternetem(internet({ ntfy, dole }), () => hlidej(env, (nyni + 300) * 1000));
+  assert.equal(ntfy.filter((n) => /Kdy zapnout/.test(n.title)).length, 0);
+  assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS n FROM incidenty WHERE projekt = 'kdy-zapnout' AND konec IS NULL`).first()).n, 1);
+  const t = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
+  assert.match(t, /Ukončit údržbu/);
+  assert.match(t, /upozornění ztlumená/);
+  await sInternetem(internet({ ntfy, dole }), () => hlidej(env, (nyni + 3900) * 1000));          // údržba skončila
+  const konec = ntfy.filter((n) => /Kdy zapnout/.test(n.title));
+  assert.equal(konec.length, 1);
+  assert.match(konec[0].title, /údržba skončila, ale není v pořádku/);
+  assert.equal(await (await import('../src/udrzba.js')).vUdrzbe(env.DB, 'kdy-zapnout', nyni + 3900), false);
+});
+
+test('dlouhý výpadek: připomenutí po 6 h, ne dřív', async () => {
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
+  const { zajistiSchema } = await import('../src/db.js');
+  await zajistiSchema(env.DB);
+  const { PRIPOMENOUT_S } = await import('../src/hlidani.js');
+  const ntfy = [];
+  const fake = internet({ ntfy, dole: (id) => id === 'fotbal-ai' });
+  await sInternetem(fake, async () => {
+    for (let i = 0; i <= PRIPOMENOUT_S / 300 + 2; i++) await kontrolujWeby(env, NYNI + i * 300, fake);
+  });
+  const tituly = ntfy.filter((n) => /Fotbal AI/.test(n.title)).map((n) => n.title);
+  assert.equal(tituly.length, 2);
+  assert.match(tituly[0], /výpadek$/);
+  assert.match(tituly[1], /stále trvá/);
+});
+
+test('chyby JS: do mobilu max. 5 nových za hodinu na projekt', async () => {
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
+  const ntfy = [];
+  await sInternetem(internet({ ntfy }), async () => {
+    for (let i = 0; i < 8; i++) {
+      await worker.fetch(pozadavek('/api/chyba', {
+        method: 'POST', headers: { origin: 'https://kdyzapnout.tachynous.workers.dev', 'content-type': 'text/plain' },
+        body: JSON.stringify({ zprava: `Chyba ${'abcdefgh'[i]}`, zdroj: `/app-${i}.js` }),
+      }), env);
+    }
+  });
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM chyby').first()).n, 8);
+  assert.equal(ntfy.length, 5);
+});
+
+test('hromadné vyřešení chyb a vyřízení feedbacku (i jen pro projekt)', async () => {
+  const env = prostredi();
+  const { zajistiSchema } = await import('../src/db.js');
+  await zajistiSchema(env.DB);
+  for (const [i, p] of [[1, 'kdy-zapnout'], [2, 'kdy-zapnout'], [3, 'fotbal-ai']].entries()) {
+    await env.DB.prepare('INSERT INTO chyby (otisk, projekt, zprava, prvni, posledni) VALUES (?, ?, ?, ?, ?)').bind(`o${i}`, p[1], 'x', NYNI, NYNI).run();
+    await env.DB.prepare('INSERT INTO feedback (projekt, ts, druh, zprava) VALUES (?, ?, ?, ?)').bind(p[1], NYNI, 'napad', 'x').run();
+  }
+  const c = await prihlas(env);
+  const post = (cesta, telo) => worker.fetch(pozadavek(cesta, {
+    method: 'POST', headers: { cookie: c, origin: URL_V, 'content-type': 'application/x-www-form-urlencoded' }, body: formData(telo),
+  }), env);
+  const r = await post('/chyby/vse/vyreseno', { projekt: 'kdy-zapnout', zpet: '/p/kdy-zapnout' });
+  assert.equal(r.headers.get('location'), '/p/kdy-zapnout#chyby');
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM chyby WHERE vyreseno = 0').first()).n, 1);
+  await post('/feedback/vse/vyrizeno', {});
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM feedback WHERE vyrizeno = 0').first()).n, 0);
+  assert.equal((await post('/feedback/1/vyreseno', {})).status, 404);                            // nesmyslná kombinace
+});
+
+test('přihlášení: limit počítá jen špatná hesla; nové heslo odhlásí všechna zařízení', async () => {
+  const env = prostredi();
+  const zkus = (heslo) => worker.fetch(pozadavek('/prihlaseni', {
+    method: 'POST', headers: { origin: URL_V, 'content-type': 'application/x-www-form-urlencoded' }, body: formData({ heslo }),
+  }), env);
+  for (let i = 0; i < 10; i++) assert.equal((await zkus('tajne-heslo')).status, 303);
+  for (let i = 0; i < 6; i++) assert.equal((await zkus('spatne')).status, 401);
+  assert.equal((await zkus('tajne-heslo')).status, 429);
+  const env2 = prostredi();
+  const c = await prihlas(env2);
+  assert.equal((await worker.fetch(pozadavek('/api/prehled', { headers: { cookie: c } }), env2)).status, 200);
+  assert.equal((await worker.fetch(pozadavek('/api/prehled', { headers: { cookie: c } }), { ...env2, PM_HESLO: 'nove-heslo' })).status, 401);
+});
+
+test('ntfy: nedoručené upozornění se ukáže v přehledu; zkušební upozornění', async () => {
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
+  const c = await prihlas(env);
+  const ntfy = [];
+  const r = await sInternetem(internet({ ntfy, ntfyStav: 503 }), () => worker.fetch(pozadavek('/test-upozorneni', {
+    method: 'POST', headers: { cookie: c, origin: URL_V },
+  }), env));
+  assert.equal(r.headers.get('location'), '/?ntfy=chyba#system');
+  assert.equal(ntfy.length, 2);                                                                 // 5xx → jeden nový pokus
+  const t = await (await worker.fetch(pozadavek('/?ntfy=chyba', { headers: { cookie: c } }), env)).text();
+  assert.match(t, /upozornění do mobilu se nedaří poslat: HTTP 503/);
+  assert.match(t, /nepodařilo odeslat/);
+  await sInternetem(internet({ ntfy }), () => worker.fetch(pozadavek('/test-upozorneni', { method: 'POST', headers: { cookie: c, origin: URL_V } }), env));
+  const t2 = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
+  assert.doesNotMatch(t2, /nedaří poslat/);
+});

@@ -130,6 +130,14 @@ export async function vypisChyb(env, nyni, { bezGithubu = false } = {}) {
   o.push('', '## Chyby nahlášené uživateli (nevyřízené)', '');
   o.push(...(nahlasene.length ? nahlasene.map((f) => `- **${f.projekt}** ${kdy(f.ts)}${f.stranka ? ` (${f.stranka})` : ''}: ${f.zprava.replace(/\n/g, ' ')}`) : ['- žádné']));
 
+  const sys = s.system || {};
+  const pm = [
+    sys.beh && !sys.beh.ok ? `- cron neběží: ${sys.beh.text}` : '',
+    ...(sys.cron?.chyby || []).map((c) => `- chyba v posledním běhu cronu: ${c}`),
+    sys.ntfy && !sys.ntfy.ok ? `- upozornění (ntfy) se nedaří poslat: ${sys.ntfy.chyba || '?'}` : '',
+  ].filter(Boolean);
+  if (pm.length) o.push('', '## Projekt manager sám', '', ...pm);
+
   const vypadky = s.incidenty.filter((i) => !i.konec);
   if (vypadky.length) o.push('', '## Probíhající výpadky', '', ...vypadky.map((i) => `- **${i.projekt}** od ${kdy(i.zacatek)}: ${i.popis || ''}`));
   o.push('', `_Projekty: ${PROJEKTY.map((p) => `${p.nazev} ${p.web}`).join(' · ')}_`, '');

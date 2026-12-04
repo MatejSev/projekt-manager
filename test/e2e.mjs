@@ -34,6 +34,8 @@ const prohlizec = await chromium.launch(process.env.PW_CHROME ? { executablePath
   });
   check(ch.status() === 204, 'chyba z povoleného webu přijata');
   check((await ctx.request.get(`${BASE}/__scheduled?cron=*/5+*+*+*+*`)).ok(), 'cron (kontrola webů) proběhl');
+  const zdravi = await (await ctx.request.get(`${BASE}/health`)).json();
+  check(zdravi.ok === true && typeof zdravi.cron?.pred_s === 'number', '/health: cron zaznamenaný');
   await ctx.close();
 }
 
@@ -98,6 +100,15 @@ for (const [nazev, nastaveni] of [['desktop', { viewport: { width: 1366, height:
   await page.locator('#chyby').getByRole('button', { name: 'Vyřešeno' }).first().click();
   await page.locator('#chyby').getByText('Žádné otevřené chyby').waitFor();
   check(true, 'chyba: vyřešeno');
+  check(await page.getByRole('heading', { name: 'Systém' }).isVisible(), 'sekce Systém');
+  const karta = page.locator('#p-kdy-zapnout');
+  await karta.getByText('Údržba (ztlumit upozornění)…').click();
+  await karta.getByRole('button', { name: 'Ztlumit' }).click();
+  await page.locator('#p-kdy-zapnout').getByRole('button', { name: 'Ukončit údržbu' }).waitFor();
+  check(await page.locator('#pozornost').getByText(/upozornění ztlumená/).isVisible(), 'údržba: zapnutá a vidět v pozornosti');
+  await page.locator('#p-kdy-zapnout').getByRole('button', { name: 'Ukončit údržbu' }).click();
+  await page.locator('#p-kdy-zapnout').getByText('Údržba (ztlumit upozornění)…').waitFor();
+  check(true, 'údržba: ukončená');
   await page.locator('#p-kdy-zapnout').getByRole('link', { name: 'Detail' }).click();
   await page.waitForURL(/\/p\/kdy-zapnout$/);
   check(await page.getByRole('heading', { name: /Posledních \d+ kontrol/ }).isVisible(), 'detail projektu');

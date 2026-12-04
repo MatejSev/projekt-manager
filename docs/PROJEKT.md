@@ -1,7 +1,7 @@
 # Projekt manager – předávací dokument
 
 > Celý projekt na jednom místě: pro nového vývojáře nebo AI asistenta v novém chatu. Společná pravidla všech
-> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.2.0. Instaluje se jako aplikace (PWA: `public/` = manifest, ikony, service worker).
+> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.3.0. Instaluje se jako aplikace (PWA: `public/` = manifest, ikony, service worker).
 
 ## Co to je
 
@@ -18,9 +18,12 @@ Projekt manager: `projekt-manager.tachynous.workers.dev`, repozitář `MatejSev/
 ## Jak to funguje
 
 Podrobně v [ARCHITECTURE.md](ARCHITECTURE.md). Zkráceně: cron každých 5 min → kontroly webů (potvrzení výpadku
-dvěma kontrolami) → incidenty a ntfy; GitHub API každých 15 min (selhané workflow na `main` → ntfy); GoatCounter
-každou hodinu; 7:00 ranní přehled; 3:00 úklid. Weby posílají chyby JS a zpětnou vazbu, servery signál a výsledky
-nasazení (token `INGEST_TOKEN`).
+dvěma kontrolami) → incidenty a ntfy (trvající výpadek: připomenutí po 6 h); GitHub API každých 15 min (selhané
+workflow na `main` → ntfy); GoatCounter každou hodinu; 7:00 ranní přehled (v pondělí i týdenní souhrn, vynechaný se
+dožene do 12:00); 3:00 úklid. Každý krok cronu běží zvlášť a výsledek běhu je vidět v sekci **Systém** a v `/health`.
+Dostupnost se počítá z hodinových souhrnů (tabulka `dostupnost`), ne ze surových kontrol – kvůli limitu D1 zdarma.
+**Údržba** ztlumí upozornění projektu na 1 h / 8 h / do rána. Weby posílají chyby JS a zpětnou vazbu, servery signál
+a výsledky nasazení (token `INGEST_TOKEN`).
 
 ## Rozhraní pro projekty (smlouva – měnit jen kompatibilně)
 
@@ -34,6 +37,7 @@ nasazení (token `INGEST_TOKEN`).
 | `GET /p/<projekt>` (přihlášení) | ty | detail projektu (graf odezvy, dostupnost 30 dní, kontroly, GitHub) |
 | `GET /export/chyby.md` (přihlášení) | ty | všechny aktuální chyby v Markdownu pro AI (tlačítko v přehledu) |
 | `GET /version.json` (na webu projektu) | Projekt manager čte | `{"verze":"1.2.0","revize":"<sha>","sestaveno":"<ISO>"}` |
+| `GET /health` | kontrola zvenku (`uptime.yml`) | `200 {ok:true, verze, cron:{pred_s, chyby}}`; `503 {ok:false, chyba}`, když cron mlčí > 20 min nebo nejde D1 |
 
 Povolené adresy webů (CORS) = `web` a `puvody` v `src/projekty.js`.
 
@@ -50,6 +54,10 @@ volitelně `NTFY_TOKEN`, `GITHUB_TOKEN`, `GOATCOUNTER` (JSON podle id projektu).
 
 ## Známá omezení a nápady
 
-- Projekt manager nehlídá sám sebe (ranní přehled = důkaz života; ruční `uptime.yml`).
-- Přehled se obnovuje po minutě (bez JavaScriptu); historie kontrol 40 dní.
-- Nápady: graf odezvy, týdenní souhrn e-mailem, odpověď na zpětnou vazbu přímo z Projekt manageru.
+- Projekt manager se hlídá jen napůl: přehled a `/health` poznají, že cron neběží, ale když spadne celý Worker,
+  musí to zachytit někdo zvenku (ranní přehled = důkaz života; ruční `uptime.yml`, který čte `/health`).
+- Přehled se obnovuje po minutě (bez JavaScriptu); surové kontroly 40 dní, hodinové souhrny dostupnosti 400 dní.
+- Relace je vázaná na heslo: změna `PM_HESLO` odhlásí všechna zařízení.
+- Nápady: odpověď na zpětnou vazbu přímo z Projekt manageru (potřebuje odesílání e-mailu), týdenní souhrn i e-mailem,
+  pravidelný `uptime.yml` (např. každou hodinu – stojí minuty Actions), kontrola platnosti TLS certifikátů a
+  expirace `GITHUB_TOKEN`.

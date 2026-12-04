@@ -25,7 +25,8 @@ export function pred(ts, nyni = ted()) {
   if (s < 90) return 'teď';
   if (s < 5400) return `před ${Math.round(s / 60)} min`;
   if (s < 172800) return `před ${Math.round(s / 3600)} h`;
-  return `před ${Math.round(s / 86400)} dny`;
+  const dny = Math.round(s / 86400);
+  return `před ${dny} ${dny < 5 ? 'dny' : 'dní'}`;
 }
 
 /** Krátký pražský čas pro tabulky: "2. 12. 14:05" */
@@ -39,4 +40,16 @@ export function kdy(ts) {
 export function zIso(s) {
   const t = Date.parse(s);
   return Number.isFinite(t) ? Math.floor(t / 1000) : null;
+}
+
+/** Sekundy do nejbližších 7:00 pražského času (údržba „do zítřka“). */
+export function doRana(nyni = ted()) {
+  const { hodina, minuta } = praha(nyni);
+  return ((hodina < 7 ? 7 - hodina : 31 - hodina) * 60 - minuta) * 60;
+}
+
+/** Den v týdnu pražského data „2026-12-07“ (0 = neděle, 1 = pondělí …). */
+export function denTydne(datum) {
+  const [r, m, d] = datum.split('-').map(Number);
+  return new Date(Date.UTC(r, m - 1, d)).getUTCDay();
 }

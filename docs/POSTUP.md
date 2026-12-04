@@ -2,6 +2,17 @@
 
 Nejnovější verze nahoře. Běžné změny nasazuje Cloudflare sám po každém commitu do `main`.
 
+## 1.3.0 – údržba, sekce Systém, odolný cron, šetrnost k D1
+
+`git push` a tag; Cloudflare nasadí sám. Databáze se povýší sama (schéma 2: tabulka `dostupnost` se doplní ze
+starých kontrol, index podle času) – žádný ruční krok.
+
+1. Po nasazení se **jednou znovu přihlas** (relace je nově vázaná na heslo).
+2. Přehled → **Systém** → **Poslat zkušební** → do mobilu má přijít „zkušební upozornění“.
+3. Volitelně: `python3 scripts/healthcheck.py` (nebo Actions → Dostupnost webu) – `/health` nově hlásí i to, že cron neběží.
+
+---
+
 ## 1.2.0 – aplikace, detail projektů, přehlednější přehled
 
 `git push` a tag; Cloudflare nasadí sám (nově i složku `public/` s ikonami a manifestem – `assets` ve `wrangler.jsonc`).

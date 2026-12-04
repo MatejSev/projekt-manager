@@ -26,6 +26,15 @@ export const MIGRACE = [
     `CREATE TABLE IF NOT EXISTS limity (klic TEXT NOT NULL, ts INTEGER NOT NULL)`,
     `CREATE INDEX IF NOT EXISTS limity_klic_ts ON limity (klic, ts)`,
   ],
+  // 2 – hodinové souhrny dostupnosti (přehled nečte tisíce surových kontrol), index pro graf a úklid
+  [
+    `CREATE INDEX IF NOT EXISTS kontroly_ts ON kontroly (ts)`,
+    `CREATE TABLE IF NOT EXISTS dostupnost (projekt TEXT NOT NULL, hodina INTEGER NOT NULL,
+       n INTEGER NOT NULL, ok INTEGER NOT NULL, ms INTEGER NOT NULL, PRIMARY KEY (projekt, hodina))`,
+    `INSERT OR IGNORE INTO dostupnost (projekt, hodina, n, ok, ms)
+       SELECT projekt, ts / 3600, COUNT(*), SUM(stav != 'vypadek'), SUM(COALESCE(ms, 0)) FROM kontroly GROUP BY projekt, ts / 3600`,
+    `INSERT OR IGNORE INTO meta (k, v) VALUES ('zalozeno', CAST(strftime('%s', 'now') AS TEXT))`,
+  ],
 ];
 
 const pripraveno = new WeakSet();   // databáze, jejichž schéma už je ověřené
@@ -58,25 +67,38 @@ export async function zapis(db, k, hodnota) {
     .bind(k, JSON.stringify(hodnota)).run();
 }
 
+/** Započítá jeden pokus do limitu `klic`. */
+export async function zapocitej(db, klic, nyni) {
+  await db.prepare(`INSERT INTO limity (klic, ts) VALUES (?, ?)`).bind(klic, nyni).run();
+}
+
 /**
  * Jednoduchý limit počtu požadavků: max `max` za `oknoS` sekund pro klíč.
+ * @param {{zapocitat?: boolean}} [volby]  zapocitat=false: jen zjistí, jestli je ještě volno (přihlášení počítá jen chyby)
  * @returns {Promise<boolean>} true = povoleno (a započítáno)
  */
-export async function limit(db, klic, max, oknoS, nyni) {
+export async function limit(db, klic, max, oknoS, nyni, { zapocitat = true } = {}) {
   const r = await db.prepare(`SELECT COUNT(*) AS n FROM limity WHERE klic = ? AND ts > ?`).bind(klic, nyni - oknoS).first();
   if ((r?.n || 0) >= max) return false;
-  await db.prepare(`INSERT INTO limity (klic, ts) VALUES (?, ?)`).bind(klic, nyni).run();
+  if (zapocitat) await zapocitej(db, klic, nyni);
   return true;
 }
 
-/** Úklid: staré kontroly (40 dní), limity (1 den), vyřízený feedback a vyřešené chyby (180 dní). */
+/** Příkaz pro db.batch: kontrola do hodinového souhrnu dostupnosti (projekt, hodina UTC). */
+export const doSouhrnu = (db, projekt, ts, stav, ms) => db.prepare(`INSERT INTO dostupnost (projekt, hodina, n, ok, ms) VALUES (?, ?, 1, ?, ?)
+    ON CONFLICT(projekt, hodina) DO UPDATE SET n = n + 1, ok = ok + excluded.ok, ms = ms + excluded.ms`)
+  .bind(projekt, Math.floor(ts / 3600), stav === 'vypadek' ? 0 : 1, ms || 0);
+
+/** Úklid: staré kontroly (40 dní), limity (1 den), vyřízený feedback a vyřešené chyby (180 dní), souhrny (400 dní). */
 export async function uklid(db, nyni) {
   await db.batch([
     db.prepare(`DELETE FROM kontroly WHERE ts < ?`).bind(nyni - 40 * 86400),
+    db.prepare(`DELETE FROM dostupnost WHERE hodina < ?`).bind(Math.floor((nyni - 400 * 86400) / 3600)),
     db.prepare(`DELETE FROM limity WHERE ts < ?`).bind(nyni - 86400),
     db.prepare(`DELETE FROM feedback WHERE vyrizeno = 1 AND ts < ?`).bind(nyni - 180 * 86400),
     db.prepare(`DELETE FROM chyby WHERE vyreseno = 1 AND posledni < ?`).bind(nyni - 180 * 86400),
     db.prepare(`DELETE FROM udalosti WHERE ts < ?`).bind(nyni - 180 * 86400),
     db.prepare(`DELETE FROM incidenty WHERE konec IS NOT NULL AND konec < ?`).bind(nyni - 180 * 86400),
   ]);
+  try { await db.prepare(`PRAGMA optimize`).run(); } catch { /* jen statistiky pro plánovač dotazů */ }
 }
