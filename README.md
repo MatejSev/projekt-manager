@@ -14,8 +14,8 @@ a kdy-zapnout. Běží zdarma na Cloudflaru (Worker + databáze D1), upozorněn�
 | údržba: ztlumení upozornění projektu na 1 h / 8 h / do rána | na tlačítko |
 | **Stáhnout chyby (pro AI)** – vše, co je špatně, i s logy z GitHub Actions, v jednom `.md` | na tlačítko |
 
-Výpadek se ohlásí až po **dvou** kontrolách po sobě (žádné poplachy kvůli jednomu pomalému požadavku),
-obnova hned; trvá-li, připomene se každých 6 h. Stav Projekt manageru samotného ukazuje sekce **Systém** a `/health`. Přehled: `https://projekt-manager.tachynous.workers.dev` (přihlášení heslem).
+Do mobilu chodí jen výpadky, které trvají **aspoň 10 minut** (každá kontrola navíc zkouší web až 3×), a jejich konec;
+trvá-li výpadek, připomene se každých 6 h. Varování (stará data apod.) jsou jen v přehledu a v ranním přehledu. Stav Projekt manageru samotného ukazuje sekce **Systém** a `/health`. Přehled: `https://projekt-manager.tachynous.workers.dev` (přihlášení heslem).
 
 ## Aplikace v počítači a v mobilu
 

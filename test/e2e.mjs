@@ -34,7 +34,12 @@ const prohlizec = await chromium.launch(process.env.PW_CHROME ? { executablePath
   });
   check(ch.status() === 204, 'chyba z povoleného webu přijata');
   check((await ctx.request.get(`${BASE}/__scheduled?cron=*/5+*+*+*+*`)).ok(), 'cron (kontrola webů) proběhl');
-  let zdravi = {}; for (let i = 0; i < 90; i++) { zdravi = await (await ctx.request.get(`${BASE}/health`)).json(); if (typeof zdravi.cron?.pred_s === 'number') break; await new Promise((r) => setTimeout(r, 500)); }
+  // cron běží na pozadí (waitUntil) a kontrola webu opakuje nepovedené požadavky → počkat, až doběhne
+  let zdravi = {};
+  for (let i = 0; i < 60 && !zdravi.cron; i++) {
+    zdravi = await (await ctx.request.get(`${BASE}/health`)).json();
+    if (!zdravi.cron) await new Promise((r) => { setTimeout(r, 1000); });
+  }
   check(zdravi.ok === true && typeof zdravi.cron?.pred_s === 'number', '/health: cron zaznamenaný');
   await ctx.close();
 }
@@ -76,11 +81,12 @@ for (const [nazev, nastaveni] of [['desktop', { viewport: { width: 1366, height:
     await page.goto(`${BASE}/`);
     await page.getByLabel('Heslo').fill(HESLO);
     await page.getByRole('button', { name: 'Přihlásit' }).click();
-    await page.getByRole('heading', { name: 'Projekty' }).waitFor();
+    await page.getByRole('heading', { name: /K vyřízení/ }).waitFor();
     const t = `${nazev}/${schema}`;
     for (const p of ['Fotbal AI', 'Akční kuchař', 'Kdy zapnout']) check(await page.getByRole('heading', { name: p, exact: true }).isVisible(), `${t}: karta ${p}`);
     check(await page.getByText('Zpráva z e2e testu <b>tučně</b>').isVisible(), `${t}: zpětná vazba (escapovaná)`);
     check(await page.getByText('TypeError: e2e').isVisible(), `${t}: chyba z prohlížeče`);
+    check(await page.locator('#pozornost h2').isVisible(), `${t}: stav nahoře`);
     check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), `${t}: nepřetéká do šířky`);
     check(konzole.length === 0, `${t}: bez chyb v konzoli ${konzole.join(' | ')}`);
     await ctx.close();
@@ -95,12 +101,13 @@ for (const [nazev, nastaveni] of [['desktop', { viewport: { width: 1366, height:
   await page.getByLabel('Heslo').fill(HESLO);
   await page.getByRole('button', { name: 'Přihlásit' }).click();
   await page.locator('#feedback').getByRole('button', { name: 'Vyřízeno' }).first().click();
-  await page.locator('#feedback').getByText('vyřízeno').first().waitFor();
+  await page.getByText('Vyřízená zpětná vazba').waitFor();
   check(true, 'feedback: vyřízeno');
   await page.locator('#chyby').getByRole('button', { name: 'Vyřešeno' }).first().click();
-  await page.locator('#chyby').getByText('Žádné otevřené chyby').waitFor();
+  await page.getByText(/Nic nečeká/).waitFor();
   check(true, 'chyba: vyřešeno');
-  check(await page.getByRole('heading', { name: 'Systém' }).isVisible(), 'sekce Systém');
+  await page.locator('#system > summary').click();
+  check(await page.getByRole('button', { name: 'Poslat zkušební' }).isVisible(), 'sekce Systém (rozbalená)');
   const karta = page.locator('#p-kdy-zapnout');
   await karta.getByText('Údržba (ztlumit upozornění)…').click();
   await karta.getByRole('button', { name: 'Ztlumit' }).click();
@@ -111,11 +118,13 @@ for (const [nazev, nastaveni] of [['desktop', { viewport: { width: 1366, height:
   check(true, 'údržba: ukončená');
   await page.locator('#p-kdy-zapnout').getByRole('link', { name: 'Detail' }).click();
   await page.waitForURL(/\/p\/kdy-zapnout$/);
-  check(await page.getByRole('heading', { name: /Posledních \d+ kontrol/ }).isVisible(), 'detail projektu');
+  check(await page.getByText(/Posledních \d+ kontrol/).isVisible(), 'detail projektu');
   await page.goto(`${BASE}/`);
-  const [stazeni] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Stáhnout chyby (pro AI)' }).click()]);
+  await page.getByLabel('Další akce').click();
+  const [stazeni] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Stáhnout chyby pro AI' }).click()]);
   const obsah = await (await import('node:fs/promises')).readFile(await stazeni.path(), 'utf8');
   check(/^chyby-\d{4}-\d\d-\d\d\.md$/.test(stazeni.suggestedFilename()) && obsah.includes('# Chyby k opravě'), 'stažení chyb pro AI');
+  if (!(await page.getByRole('button', { name: 'Odhlásit' }).isVisible())) await page.getByLabel('Další akce').click();
   await page.getByRole('button', { name: 'Odhlásit' }).click();
   check(await page.getByLabel('Heslo').isVisible(), 'odhlášení');
   await ctx.close();

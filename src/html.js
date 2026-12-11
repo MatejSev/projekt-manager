@@ -21,22 +21,17 @@ const CSS = `
 body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
 a{color:var(--modra)}main{max-width:1200px;margin:0 auto;padding:16px 16px 48px}
 header.lista{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
-.znacka{display:flex;gap:10px;align-items:center}.znacka img{width:36px;height:36px;border-radius:9px}
+.znacka{display:flex;gap:10px;align-items:center;color:inherit;text-decoration:none}.znacka img{width:36px;height:36px;border-radius:9px}
 h1{font-size:22px;margin:0}h2{font-size:17px;margin:28px 0 10px;display:flex;gap:8px;align-items:center}h3{font-size:16px;margin:0}
 .slabe{color:var(--slabe)}.mala{font-size:13px}
-nav.menu{position:sticky;top:0;z-index:5;display:flex;gap:4px;overflow-x:auto;background:var(--bg);padding:8px 0;margin:0 0 6px;border-bottom:1px solid var(--okraj);scrollbar-width:none}
-nav.menu a{white-space:nowrap;text-decoration:none;color:var(--text);padding:5px 10px;border-radius:8px;font-size:14px}
-nav.menu a:hover{background:var(--karta)}.pocet{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:var(--vypbg);color:var(--vyp);font-size:12px;font-weight:700;text-align:center;margin-left:4px}
-.kpi{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:14px 0}
-.kpi a{text-decoration:none;color:inherit}.kpi .karta{padding:12px 14px}.kpi b{display:block;font-size:24px;line-height:1.2}.kpi span{font-size:13px;color:var(--slabe)}
-.kpi .spatne b{color:var(--vyp)}.kpi .dobre b{color:var(--ok)}
-.mrizka{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.pocet{display:inline-block;min-width:18px;padding:0 6px;border-radius:999px;background:var(--vypbg);color:var(--vyp);font-size:12px;font-weight:700;text-align:center;margin-left:4px}
+.mrizka{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .karta{background:var(--karta);border:1px solid var(--okraj);border-radius:12px;padding:14px;box-shadow:var(--stin)}
 .karta.vypadek{border-color:var(--vyp)}.karta.varovani{border-color:var(--var)}
 .radek{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
 .stitek{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600;white-space:nowrap;text-decoration:none}
 .ok{background:var(--okbg);color:var(--ok)}.varovani{background:var(--varbg);color:var(--var)}.vypadek,.chyba{background:var(--vypbg);color:var(--vyp)}
-.bezi,.zruseno,.nevi{background:var(--okraj);color:var(--slabe)}
+.bezi,.zruseno,.nevi,.nejiste{background:var(--okraj);color:var(--slabe)}
 .karta.ok,.karta.nevi,.karta.bezi,.karta.chyba,.karta.vypadek,.karta.varovani{background:var(--karta);color:var(--text)}
 ul.seznam{list-style:none;margin:0;padding:0}ul.seznam li{padding:9px 0;border-top:1px solid var(--okraj)}ul.seznam li:first-child{border-top:0}
 .akce{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -61,8 +56,42 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;p
 .udrzba{background:var(--okraj);color:var(--slabe)}select{font:inherit;border:1px solid var(--okraj);background:var(--karta);color:var(--text);border-radius:8px;padding:5px 6px}
 details.ovladani summary{cursor:pointer;color:var(--slabe);font-size:13px;margin-top:8px}details.ovladani form{margin-top:6px}
 dl.system{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;font-size:14px}dl.system dt{color:var(--slabe)}dl.system dd{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.ok-text{color:var(--ok);font-weight:600}.var-text{color:var(--var)}.vyp-text{color:var(--vyp);font-weight:600}
+.tecka{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--slabe);flex:none}.tecka.ok{background:var(--ok)}.tecka.varovani{background:var(--var)}.tecka.vypadek{background:var(--vyp)}
+.stav-nahore{display:flex;gap:16px;align-items:flex-start;border-radius:14px;padding:18px 20px;margin:6px 0 18px;background:var(--okbg);border:1px solid transparent}
+.stav-nahore.varovani{background:var(--varbg)}.stav-nahore.vypadek{background:var(--vypbg);border-color:var(--vyp)}
+.stav-nahore h2{margin:2px 0 2px;font-size:22px}.stav-nahore p{margin:0}
+.velky{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:24px;font-weight:800;color:#fff;background:var(--ok)}
+.varovani .velky{background:var(--var)}.stav-nahore.nevi{background:var(--karta);border-color:var(--okraj)}.nevi .velky{background:var(--slabe)}.vypadek .velky{background:var(--vyp)}
+ul.problemy,ul.info{list-style:none;margin:8px 0 0;padding:0}ul.problemy li{display:flex;gap:8px;align-items:baseline;padding:3px 0;font-size:15px}
+ul.problemy a{color:var(--text)}ul.info li{font-size:13px;color:var(--slabe);padding:2px 0}ul.info a{color:var(--slabe)}
+.projekt{color:var(--text);background:var(--karta);border:1px solid var(--okraj);border-radius:12px;padding:14px 16px;box-shadow:var(--stin);display:flex;flex-direction:column;gap:8px}
+.projekt.vypadek{border-color:var(--vyp);border-width:2px}.projekt.varovani{border-color:var(--var)}
+.projekt p{margin:0}.hlava{display:flex;gap:8px;align-items:center}.hlava h3{flex:1;font-size:17px}.hlava h3 a{color:var(--text);text-decoration:none}
+.stav-text{font-size:13px;font-weight:600;color:var(--slabe)}.stav-text.ok{color:var(--ok);background:none}.stav-text.varovani{color:var(--var);background:none}.stav-text.vypadek{color:var(--vyp);background:none}
+.problem{font-size:14px}.projekt.varovani .problem{color:var(--var)}.projekt.vypadek .problem{color:var(--vyp)}
+pre.text{font-family:inherit;font-size:14px}
+.dostupnost{display:flex;gap:10px;align-items:center;font-size:14px}.dny7{display:flex;gap:3px}.dny7 i{width:14px;height:14px;border-radius:3px;background:var(--okraj)}
+.dny7 i.ok{background:var(--ok)}.dny7 i.varovani{background:var(--var)}.dny7 i.vypadek{background:var(--vyp)}
+dl.cisla{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;font-size:14px}dl.cisla dt{font-size:12px;color:var(--slabe)}dl.cisla dd{margin:0;font-weight:600}
+.cipy{display:flex;flex-wrap:wrap;gap:6px}.cip{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--varbg);color:var(--var);text-decoration:none;font-weight:600}.cip.spatne{background:var(--vypbg);color:var(--vyp)}
+.odkazy{display:flex;gap:14px;margin-top:auto!important;padding-top:4px}
+details.ovladani summary{list-style:none}details.ovladani summary::-webkit-details-marker{display:none}
+details.blok{background:var(--karta);border:1px solid var(--okraj);border-radius:12px;margin:0 0 8px}
+details.blok>summary{cursor:pointer;display:flex;justify-content:space-between;gap:10px;padding:12px 16px;font-weight:600;list-style:none}
+details.blok>summary::-webkit-details-marker{display:none}details.blok>summary::after{content:'›';color:var(--slabe);transition:transform .15s}
+details.blok[open]>summary::after{transform:rotate(90deg)}details.blok>summary>span:first-child{flex:1}
+details.blok>:not(summary){margin:0 12px 12px}details.blok .karta{box-shadow:none}
+details.vic{position:relative}details.vic>summary{list-style:none;cursor:pointer;border:1px solid var(--okraj);background:var(--karta);border-radius:8px;padding:6px 12px;font-weight:700}
+details.vic>summary::-webkit-details-marker{display:none}
+.nabidka{position:absolute;right:0;top:calc(100% + 6px);z-index:10;background:var(--karta);border:1px solid var(--okraj);border-radius:10px;padding:6px;min-width:220px;box-shadow:0 8px 24px rgba(16,24,40,.15);display:flex;flex-direction:column}
+.nabidka a,.nabidka button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:6px;color:var(--text);text-decoration:none;font:inherit;cursor:pointer}
+.nabidka a:hover,.nabidka button:hover{background:var(--bg)}
+#vyrizeni .karta{margin-bottom:10px}#vyrizeni h3{margin:0 0 6px}.paticka{margin-top:24px}
+.graf .t-nejiste{fill:var(--slabe)}
 [hidden]{display:none!important}
-@media (max-width:600px){main{padding:10px 10px 40px}h1{font-size:19px}.mrizka{grid-template-columns:1fr}.kpi{grid-template-columns:repeat(3,1fr);gap:6px}.kpi .karta{padding:8px 10px}.kpi b{font-size:19px}.kpi span{font-size:11.5px;line-height:1.25;display:block}}`;
+@media (max-width:600px){main{padding:10px 10px 40px}h1{font-size:18px}.mrizka{grid-template-columns:1fr}.stav-nahore{padding:14px;gap:12px}.stav-nahore h2{font-size:19px}.velky{width:36px;height:36px;font-size:20px}}`;
 
 export function stranka(titulek, telo, { obnovit = false } = {}) {
   return `<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -72,7 +101,7 @@ export function stranka(titulek, telo, { obnovit = false } = {}) {
 <style>${CSS}</style><script src="/app.js" defer></script></head><body><main>${telo}</main></body></html>`;
 }
 
-const STAV_TEXT = { ok: 'v pořádku', varovani: 'varování', vypadek: 'výpadek', bezi: 'běží', chyba: 'selhalo', zruseno: 'zrušeno', nevi: 'neznámý' };
+const STAV_TEXT = { ok: 'v pořádku', varovani: 'varování', vypadek: 'výpadek', bezi: 'běží', chyba: 'selhalo', zruseno: 'zrušeno', nevi: 'neznámý', nejiste: 'neověřeno' };
 const stitek = (stav, text = STAV_TEXT[stav] || stav) => `<span class="stitek ${e(stav)}">${e(text)}</span>`;
 const odkaz = (href, text) => (href ? `<a href="${e(href)}" rel="noopener">${e(text)}</a>` : '');
 const procenta = (x) => (x == null ? '–' : `${(Math.floor(x * 1000) / 10).toLocaleString('cs-CZ')} %`);
@@ -147,36 +176,79 @@ export function dnyDostupnosti(dny) {
   }).join('')}</div>`;
 }
 
+const STAV_PROJEKTU = { ok: 'funguje', varovani: 'varování', vypadek: 'nefunguje', nevi: 'zatím neověřeno' };
+const tecka = (stav) => `<span class="tecka ${e(stav)}" aria-hidden="true"></span>`;
+const minut = (od, nyni) => (nyni - od < 90 ? 'právě teď' : `${Math.round((nyni - od) / 60)} min`);
+const odHodin = (ts, nyni) => (ts ? `od ${nyni - ts < 20 * 3600 ? casHodin(ts) : kdy(ts)}` : '');
+
+/** 7 čtverečků = posledních 7 dní dostupnosti (zelená ≥ 99,9 %, oranžová ≥ 95 %, červená méně). */
+const tyden = (dny) => `<div class="dny7" role="img" aria-label="Dostupnost za 7 dní">${Array.from({ length: 7 }, (_, i) => dny[dny.length - 7 + i])
+  .map((d) => (d ? `<i class="${d.dostupnost >= 0.999 ? 'ok' : d.dostupnost >= 0.95 ? 'varovani' : 'vypadek'}" title="${e(d.den)}: ${procenta(d.dostupnost)}"></i>` : '<i title="bez dat"></i>')).join('')}</div>`;
+
+function verzeText(d) {
+  const v = d.kontrola?.verze?.verze || (d.kontrola?.verze?.revize ? String(d.kontrola.verze.revize).slice(0, 7) : '');
+  if (!v) return '<span class="slabe">–</span>';
+  const n = d.nasazeni;
+  if (!n || n.stav === 'nevi') return `${e(v)}${n ? ` <span class="slabe" title="${e(n.text)}">?</span>` : ''}`;
+  return n.stav === 'ok' ? `${e(v)} <span class="ok-text" title="${e(n.text)}">✓</span>` : `${e(v)} <span class="var-text" title="${e(n.text)}">⚠ ${e(n.text)}</span>`;
+}
+
 function kartaProjektu(p, d, nyni) {
   const k = d.kontrola;
-  const gh = d.github;
-  const wf = (gh?.workflowy || []).map((w) => `<a href="${e(w.odkaz)}" class="stitek ${e(w.stav)}" title="${e(STAV_TEXT[w.stav])} ${e(kdy(w.kdy))}">${e(w.jmeno)}</a>`).join(' ');
-  const verze = k?.verze ? `${e(k.verze.verze || '?')}${k.verze.revize ? ` <span class="slabe">(${e(String(k.verze.revize).slice(0, 7))})</span>` : ''}` : '<span class="slabe">neznámá</span>';
   const n = d.navstevy;
-  const odKdy = d.stav !== 'ok' && d.stav !== 'nevi' && d.od ? ` <span class="slabe mala" title="potvrzeno ${e(pred(d.od, nyni))}">od ${e(nyni - d.od < 20 * 3600 ? casHodin(d.od) : kdy(d.od))}</span>` : '';
-  return `<article class="karta ${e(d.stav)}" id="p-${e(p.id)}"><div class="radek"><h3><a href="/p/${e(p.id)}">${e(p.nazev)}</a></h3><span>${d.udrzba ? `${stitek('udrzba', `🔧 do ${casHodin(d.udrzba.do)}`)} ` : ''}${k && k.stav !== d.stav ? `${stitek(k.stav, 'ověřuje se')} ` : ''}${stitek(d.stav)}${odKdy}</span></div>
-${k ? `<p class="mala" style="margin:4px 0">${e((k.detail || []).join(' · '))}</p>` : '<p class="slabe mala">zatím nezkontrolováno</p>'}
-${grafOdezvy(d.odezvy, nyni)}
-<div class="radek mala"><span class="slabe">dostupnost 24 h / 7 dní</span><span>${procenta(d.dostupnost24)} / ${procenta(d.dostupnost7)}</span></div>
-<div class="radek mala"><span class="slabe">běžící verze</span><span>${verze}</span></div>
-${d.nasazeni ? `<div class="radek mala"><span class="slabe">nasazení</span><span>${stitek(d.nasazeni.stav, d.nasazeni.text)}</span></div>` : ''}
-${d.server ? `<div class="radek mala"><span class="slabe">server</span><span>${stitek(d.server.stav, d.server.text)}</span></div>` : ''}
-<div class="radek mala"><span class="slabe">návštěvníci 24 h / 7 dní</span><span>${n && !n.chyba ? `${n.den} / ${n.tyden}` : `<span class="slabe" title="${e(n?.chyba || 'GoatCounter není nastavený')}">–</span>`}</span></div>
-<div class="radek mala"><span class="slabe">feedback / chyby</span><span>${d.feedback ? `<a href="#feedback">${d.feedback} nových</a>` : '0'} · ${d.chyby ? `<a href="#chyby">${d.chyby} otevřených</a>` : '0'}</span></div>
-${wf ? `<div class="mala" style="margin-top:6px">${wf}</div>` : ''}
-<p class="akce mala" style="margin:10px 0 0"><a class="tlacitko" href="/p/${e(p.id)}">Detail</a> ${odkaz(p.web, 'web')} ${odkaz(`https://github.com/${p.repo}`, 'GitHub')} ${odkaz(`https://github.com/${p.repo}/actions`, 'Actions')} ${n?.kod ? odkaz(`https://${n.kod}.goatcounter.com`, 'GoatCounter') : ''}</p>
+  const stav = d.stav in STAV_PROJEKTU ? d.stav : 'nevi';
+  const cekaji = [
+    d.feedback ? `<a class="cip" href="#feedback">${d.feedback} ${d.feedback === 1 ? 'zpráva' : d.feedback < 5 ? 'zprávy' : 'zpráv'}</a>` : '',
+    d.chyby ? `<a class="cip" href="#chyby">${d.chyby} ${d.chyby === 1 ? 'chyba' : d.chyby < 5 ? 'chyby' : 'chyb'} JS</a>` : '',
+    (d.github?.selhane || []).filter((w) => !w.pr).length ? `<a class="cip spatne" href="https://github.com/${e(p.repo)}/actions" rel="noopener">červené testy</a>` : '',
+  ].filter(Boolean).join('');
+  return `<article class="projekt ${e(stav)}" id="p-${e(p.id)}">
+<div class="hlava">${tecka(stav)}<h3><a href="/p/${e(p.id)}">${e(p.nazev)}</a></h3><span class="stav-text ${e(stav)}">${e(STAV_PROJEKTU[stav])}</span></div>
+${stav === 'vypadek' || stav === 'varovani' ? `<p class="problem">${e((k?.detail || []).join(' · '))} <span class="slabe">${e(odHodin(d.od, nyni))}</span></p>` : ''}
+${d.overuje ? `<p class="slabe mala">⏳ Ověřuji (${e(minut(d.overuje.od, nyni))}): ${e((k?.detail || []).join(' · ') || STAV_TEXT[d.overuje.stav])}. Pokud to potrvá 10 min, dám vědět.</p>` : ''}
+${d.udrzba ? `<p class="slabe mala">🔧 údržba do ${e(casHodin(d.udrzba.do))} – upozornění ztlumená</p>` : ''}
+<div class="dostupnost">${tyden(d.dny7 || [])}<span title="dostupnost 24 h: ${procenta(d.dostupnost24)}"><b>${procenta(d.dostupnost7)}</b> <span class="slabe">za 7 dní</span></span></div>
+<dl class="cisla">
+<div><dt>Návštěvy dnes</dt><dd>${n && !n.chyba ? e(n.den) : '–'}</dd></div>
+<div><dt>Verze</dt><dd>${verzeText(d)}</dd></div>
+${d.server ? `<div><dt>Server</dt><dd>${d.server.stav === 'ok' ? '<span class="ok-text">✓</span>' : `<span class="${d.server.stav === 'vypadek' ? 'vyp-text' : 'var-text'}">${e(d.server.text)}</span>`}</dd></div>` : ''}
+</dl>
+${cekaji ? `<p class="cipy">${cekaji}</p>` : ''}
+<p class="odkazy mala"><a href="/p/${e(p.id)}">Detail</a>${odkaz(p.web, 'Web')}${odkaz(`https://github.com/${p.repo}`, 'GitHub')}</p>
 ${ovladaniUdrzby(p.id, d.udrzba, '/')}</article>`;
 }
 
 function hlavicka(nejhorsi, data, nyni, zpet = false) {
   const beh = data.system?.beh;
   const banner = beh && !beh.ok ? `<div class="banner" role="alert">⚠️ Projekt manager: ${e(beh.text)} – stav níže může být zastaralý a upozornění nechodí.</div>` : '';
-  return `${banner}<header class="lista"><div class="znacka"><img src="/ikona-192.png" alt=""><div><h1>${zpet ? '<a href="/" style="text-decoration:none">Projekt manager</a>' : 'Projekt manager'} ${stitek(nejhorsi)}</h1>
-<span class="slabe mala">obnovuje se každou minutu · poslední kontrola ${e(pred(data.posledniKontrola, nyni))}</span></div></div>
-<div class="akce"><a class="tlacitko hlavni" href="/export/chyby.md" download title="Všechny chyby (GitHub Actions s logy, weby, servery, nasazení, prohlížeče) v jednom souboru – vlož ho do chatu s AI">Stáhnout chyby (pro AI)</a>
+  return `${banner}<header class="lista"><a class="znacka" href="/"><img src="/ikona-192.png" alt=""><div><h1>Projekt manager</h1>
+<span class="slabe mala">${zpet ? '← zpět na přehled' : `zkontrolováno ${e(pred(data.posledniKontrola, nyni))}`}</span></div></a>
+<div class="akce">${akce('/zkontrolovat', 'Zkontrolovat', { zpet: zpet ? `/p/${data.p?.id || ''}` : '/' })}
+<details class="vic"><summary aria-label="Další akce">⋯</summary><div class="nabidka">
+<a href="/export/chyby.md" download title="Všechny chyby (GitHub Actions s logy, weby, servery, prohlížeče) v jednom souboru – vlož ho do chatu s AI">Stáhnout chyby pro AI</a>
 <button type="button" id="instalovat" hidden>Nainstalovat aplikaci</button>
-${akce('/zkontrolovat', 'Zkontrolovat teď', { zpet: zpet ? `/p/${data.p?.id || ''}` : '/' })}
-<form class="inline" method="post" action="/odhlaseni"><button type="submit">Odhlásit</button></form></div></header>`;
+<form method="post" action="/odhlaseni"><button type="submit">Odhlásit</button></form></div></details></div></header>`;
+}
+
+/** Sbalitelný blok podrobností (souhrnText je už escapované HTML). */
+const blok = (id, nazev, souhrnText, obsah, otevrit = false) => `<details class="blok" id="${id}"${otevrit ? ' open' : ''}><summary><span>${e(nazev)}</span><span class="slabe mala">${souhrnText}</span></summary>${obsah}</details>`;
+
+/** Velký stav nahoře: jedna věta, a pod ní jen to, co je opravdu potřeba řešit. */
+function stavNahore(data, nyni) {
+  const problemy = data.pozornost.filter((x) => x.typ === 'problem');
+  const info = [
+    ...data.projekty.filter((x) => x.d.overuje).map((x) => ({ text: `${x.p.nazev}: ověřuji krátký výpadek (${minut(x.d.overuje.od, nyni)}) – upozornění přijde, jen pokud potrvá 10 min`, odkaz: `/p/${x.p.id}` })),
+    ...data.pozornost.filter((x) => x.typ === 'info'),
+  ];
+  const neovereno = data.projekty.filter((x) => !(x.d.stav in { ok: 1, varovani: 1, vypadek: 1 })).length;
+  const stav = problemy.some((x) => x.stav === 'vypadek') ? 'vypadek' : problemy.length ? 'varovani' : neovereno ? 'nevi' : 'ok';
+  const nadpis = stav === 'nevi' ? 'Čekám na první kontroly' : stav === 'ok' ? 'Všechno funguje' : problemy.length === 1 ? 'Jedna věc potřebuje pozornost' : `${problemy.length} ${problemy.length < 5 ? 'věci potřebují' : 'věcí potřebuje'} pozornost`;
+  const ukoly = data.pozornost.filter((x) => x.typ === 'ukol').length;
+  const podnadpis = stav === 'ok' ? `${data.projekty.length} projekty běží${ukoly ? ` · ${ukoly} ${ukoly === 1 ? 'věc čeká' : 'věci čekají'} na vyřízení níže` : ' · nic nečeká na vyřízení'}` : '';
+  return `<section class="stav-nahore ${stav}" id="pozornost"><div class="velky">${stav === 'ok' ? '✓' : stav === 'nevi' ? '…' : '!'}</div><div><h2>${e(nadpis)}</h2>
+${podnadpis ? `<p class="slabe">${e(podnadpis)}</p>` : ''}
+${problemy.length ? `<ul class="problemy">${problemy.map((x) => `<li>${tecka(x.stav)}<span>${x.odkaz ? `<a href="${e(x.odkaz)}" rel="noopener">${e(x.text)}</a>` : e(x.text)}${x.od ? ` <span class="slabe">${e(odHodin(x.od, nyni))}</span>` : ''}</span></li>`).join('')}</ul>` : ''}
+${info.length ? `<ul class="info">${info.map((x) => `<li>${x.odkaz ? `<a href="${e(x.odkaz)}" rel="noopener">${e(x.text)}</a>` : e(x.text)}</li>`).join('')}</ul>` : ''}</div></section>`;
 }
 
 const nejhorsiStav = (stavy) => (stavy.includes('vypadek') ? 'vypadek' : stavy.includes('varovani') ? 'varovani' : stavy.includes('nevi') ? 'nevi' : 'ok');
@@ -203,7 +275,7 @@ const hromadne = (cesta, text, n, projektId, zpetNa) => (n > 1 ? `<p class="akce
 
 const seznamFeedback = (feedback, { projektId = '', zpetNa = '/' } = {}) => (feedback.length ? `${hromadne('/feedback/vse/vyrizeno', 'Vyřídit vše', feedback.filter((f) => !f.vyrizeno).length, projektId, zpetNa)}<ul class="seznam">${feedback.map((f) => `<li><div class="radek"><span>${stitek(f.vyrizeno ? 'nevi' : f.druh === 'chyba' ? 'chyba' : 'ok', DRUHY[f.druh] || f.druh)} <strong>${e(f.projekt)}</strong> <span class="slabe mala">${e(kdy(f.ts))}${f.stranka ? ` · ${e(f.stranka)}` : ''}</span></span>
 ${f.vyrizeno ? '<span class="slabe mala">vyřízeno</span>' : akce(`/feedback/${f.id}/vyrizeno`, 'Vyřízeno', { zpet: zpetNa })}</div>
-<pre>${e(f.zprava)}</pre>${f.email ? `<p class="mala">${odkaz(`mailto:${f.email}`, f.email)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="slabe">Zatím žádná zpětná vazba.</p>');
+<pre class="text">${e(f.zprava)}</pre>${f.email ? `<p class="mala">${odkaz(`mailto:${f.email}`, f.email)}</p>` : ''}</li>`).join('')}</ul>` : '<p class="slabe">Zatím žádná zpětná vazba.</p>');
 
 const seznamChyb = (chyby, nyni, { projektId = '', zpetNa = '/' } = {}) => (chyby.length ? `${hromadne('/chyby/vse/vyreseno', 'Vyřešit vše', chyby.length, projektId, zpetNa)}<ul class="seznam">${chyby.map((c) => `<li><div class="radek"><span><strong>${e(c.projekt)}</strong> <span class="stitek chyba">${c.pocet}×</span> <span class="slabe mala">poprvé ${e(kdy(c.prvni))}, naposledy ${e(pred(c.posledni, nyni))}</span></span>
 ${akce(`/chyby/${c.id}/vyreseno`, 'Vyřešeno', { zpet: zpetNa })}</div>
@@ -240,34 +312,32 @@ function sekceSystem(data, nyni, ntfyVysledek) {
 export function prehled(data, nyni, { ntfy = '' } = {}) {
   const { projekty, pozornost, feedback, chyby, incidenty, udalosti, github, servery, kpi = {} } = data;
   const nejhorsi = nejhorsiStav(projekty.map((x) => x.d.stav));
-  const poz = pozornost.length
-    ? `<ul class="seznam pozornost">${pozornost.map((x) => `<li>${stitek(x.stav, x.stitek)} <span>${x.odkaz ? `<a href="${e(x.odkaz)}" rel="noopener">${e(x.text)}</a>` : e(x.text)}</span></li>`).join('')}</ul>`
-    : '<p>Nic nečeká. 🎉</p>';
+  const nevyrizene = feedback.filter((f) => !f.vyrizeno);
+  const ghUkoly = pozornost.filter((x) => x.typ === 'ukol' && x.stitek === 'GitHub');
   const srv = servery.length ? `<ul class="seznam">${servery.map((s) => `<li class="radek"><span>${stitek(s.stav, s.text)} <strong>${e(s.zdroj)}</strong></span><span class="slabe mala">poslední signál ${e(pred(s.ts, nyni))}</span>${s.zprava && s.zprava !== 'ok' ? `<pre>${e(s.zprava.slice(0, 600))}</pre>` : ''}</li>`).join('')}</ul>` : '<p class="slabe">Servery zatím neposlaly signál.</p>';
-  const nevyrizene = kpi.feedback ?? feedback.filter((f) => !f.vyrizeno).length;
-  const dlazdice = [
-    ['#projekty', kpi.weby === kpi.webyCelkem ? 'dobre' : 'spatne', `${kpi.weby ?? '–'}/${kpi.webyCelkem ?? '–'}`, 'weby v pořádku'],
-    ['#pozornost', pozornost.length ? 'spatne' : 'dobre', pozornost.length, 'vyžaduje pozornost'],
-    ['#github', kpi.selhane ? 'spatne' : 'dobre', kpi.selhane ?? 0, 'červené workflowy'],
-    ['#github', '', kpi.pr ?? 0, 'otevřené pull requesty'],
-    ['#chyby', kpi.chyby ? 'spatne' : '', kpi.chyby ?? 0, 'chyby z prohlížečů'],
-    ['#feedback', kpi.feedback ? 'spatne' : '', kpi.feedback ?? 0, 'nevyřízený feedback'],
-    ['#projekty', '', kpi.navstevy ?? 0, 'návštěvníci za 24 h'],
-  ];
+  const srvProblem = servery.some((s) => s.stav !== 'ok');
+  const sysProblem = data.system?.beh?.ok === false || data.system?.ntfy?.ok === false || Boolean(ntfy);
+  const otevreneVypadky = incidenty.filter((i) => !i.konec && i.stav === 'vypadek').length;
+  const posledni = udalosti[0];
+  const kVyrizeni = nevyrizene.length + chyby.length + ghUkoly.length;
   return stranka(`Projekt manager – ${STAV_TEXT[nejhorsi]}`, `${hlavicka(nejhorsi, data, nyni)}
-<nav class="menu" aria-label="Sekce"><a href="#pozornost">Pozornost${pocet(pozornost.length)}</a><a href="#projekty">Projekty</a><a href="#github">GitHub${pocet(kpi.selhane)}</a>
-<a href="#nasazeni">Nasazení</a><a href="#chyby">Chyby${pocet(kpi.chyby)}</a><a href="#feedback">Feedback${pocet(nevyrizene)}</a><a href="#servery">Servery</a><a href="#incidenty">Výpadky</a><a href="#system">Systém${pocet(data.system?.beh?.ok === false || data.system?.ntfy?.ok === false ? '!' : 0)}</a></nav>
-<div class="kpi">${dlazdice.map(([h, c, v, t]) => `<a href="${h}"><div class="karta ${c}"><b>${e(v)}</b><span>${e(t)}</span></div></a>`).join('')}</div>
-<section id="pozornost"><h2>Vyžaduje pozornost</h2><div class="karta">${poz}</div></section>
-<section id="projekty"><h2>Projekty</h2><div class="mrizka">${projekty.map((x) => kartaProjektu(x.p, x.d, nyni)).join('')}</div></section>
-<section id="github"><h2>GitHub</h2>${seznamGithub(github, nyni)}</section>
-<section id="nasazeni"><h2>Nasazení</h2><div class="karta">${seznamUdalosti(udalosti)}</div></section>
-<section id="chyby"><h2>Chyby z prohlížečů</h2><div class="karta">${seznamChyb(chyby, nyni)}</div></section>
-<section id="feedback"><h2>Zpětná vazba</h2><div class="karta">${seznamFeedback(feedback)}</div></section>
-<section id="servery"><h2>Servery</h2><div class="karta">${srv}</div></section>
-<section id="incidenty"><h2>Výpadky (30 dní)</h2><div class="karta">${seznamIncidentu(incidenty)}</div></section>
-<section id="system"><h2>Systém</h2>${sekceSystem(data, nyni, ntfy)}</section>
-<p class="slabe mala">Projekt manager ${e(data.verze || '')} · formuláře zpětné vazby: ${projekty.map((x) => odkaz(`/f/${x.p.id}`, x.p.nazev)).join(', ')} · aplikaci nainstaluješ tlačítkem nahoře nebo v menu prohlížeče („Nainstalovat“ / „Přidat na plochu“)</p>`, { obnovit: true });
+${stavNahore(data, nyni)}
+<section id="projekty"><h2 class="sr">Projekty</h2><div class="mrizka">${projekty.map((x) => kartaProjektu(x.p, x.d, nyni)).join('')}</div></section>
+<section id="vyrizeni"><h2>K vyřízení ${pocet(kVyrizeni)}</h2>
+${kVyrizeni ? '' : '<p class="slabe">Nic nečeká. Nové zprávy z webů a chyby z prohlížečů se objeví tady.</p>'}
+${nevyrizene.length ? `<div class="karta" id="feedback"><h3>Zpětná vazba (${nevyrizene.length})</h3>${seznamFeedback(nevyrizene)}</div>` : '<span id="feedback"></span>'}
+${chyby.length ? `<div class="karta" id="chyby"><h3>Chyby z prohlížečů (${chyby.length})</h3>${seznamChyb(chyby, nyni)}</div>` : '<span id="chyby"></span>'}
+${ghUkoly.length ? `<div class="karta"><h3>GitHub (${ghUkoly.length})</h3><ul class="seznam">${ghUkoly.map((x) => `<li>${odkaz(x.odkaz, x.text)}</li>`).join('')}</ul></div>` : ''}
+</section>
+<section id="podrobnosti"><h2>Podrobnosti</h2>
+${blok('github', 'GitHub', `${kpi.selhane ? `${kpi.selhane} červených · ` : ''}${kpi.pr || 0} PR`, seznamGithub(github, nyni))}
+${blok('nasazeni', 'Nasazení', posledni ? `naposledy ${e(posledni.projekt)} ${e(pred(posledni.ts, nyni))}` : 'zatím nic', `<div class="karta">${seznamUdalosti(udalosti)}</div>`)}
+${blok('servery', 'Servery', srvProblem ? '<span class="var-text">problém</span>' : 'v pořádku', `<div class="karta">${srv}</div>`, srvProblem)}
+${blok('incidenty', 'Výpadky za 30 dní', otevreneVypadky ? `<span class="vyp-text">${otevreneVypadky} trvá</span>` : `${incidenty.filter((i) => i.stav === 'vypadek').length}`, `<div class="karta">${seznamIncidentu(incidenty)}</div>`)}
+${blok('system', 'Systém', sysProblem ? '<span class="vyp-text">potřebuje pozornost</span>' : 'v pořádku', sekceSystem(data, nyni, ntfy), sysProblem)}
+${feedback.some((f) => f.vyrizeno) ? blok('vyrizeno', 'Vyřízená zpětná vazba', `${feedback.filter((f) => f.vyrizeno).length}`, `<div class="karta">${seznamFeedback(feedback.filter((f) => f.vyrizeno))}</div>`) : ''}
+</section>
+<p class="slabe mala paticka">Projekt manager ${e(data.verze || '')} · formuláře zpětné vazby: ${projekty.map((x) => odkaz(`/f/${x.p.id}`, x.p.nazev)).join(', ')}</p>`, { obnovit: true });
 }
 
 /** Detail projektu: /p/<id> */
@@ -275,8 +345,7 @@ export function detail(data, nyni) {
   const { p, d, dny, kontroly, incidenty, udalosti, chyby, feedback } = data;
   const k = d.kontrola;
   return stranka(`${p.nazev} – Projekt manager`, `${hlavicka(d.stav, data, nyni, true)}
-<nav class="menu"><a href="/">← Přehled</a><a href="#stav">Stav</a><a href="#github">GitHub</a><a href="#nasazeni">Nasazení</a><a href="#chyby">Chyby${pocet(chyby.length)}</a><a href="#feedback">Feedback</a><a href="#kontroly">Kontroly</a></nav>
-<section id="stav"><h2>${e(p.nazev)} ${stitek(d.stav)}${d.udrzba ? ` ${stitek('udrzba', `🔧 údržba do ${casHodin(d.udrzba.do)}`)}` : ''}</h2>
+<section id="stav"><h2>${tecka(d.stav)} ${e(p.nazev)} <span class="stav-text ${e(d.stav)}">${e(STAV_PROJEKTU[d.stav] || d.stav)}</span>${d.udrzba ? ` ${stitek('udrzba', `🔧 údržba do ${casHodin(d.udrzba.do)}`)}` : ''}</h2>
 <div class="mrizka"><div class="karta"><h3>Web</h3><p class="mala">${odkaz(p.web, p.web)}</p><p class="mala">${e((k?.detail || []).join(' · '))}</p>
 ${grafOdezvy(d.odezvy, nyni, { sirka: 600, vyska: 90 })}
 <div class="radek mala"><span class="slabe">dostupnost 24 h / 7 dní / 30 dní</span><span>${procenta(d.dostupnost24)} / ${procenta(d.dostupnost7)} / ${procenta(d.dostupnost30)}</span></div>
@@ -288,11 +357,13 @@ ${d.nasazeni ? `<div class="radek mala"><span class="slabe">nasazení</span><spa
 ${d.server ? `<div class="radek mala"><span class="slabe">server (${e(p.server)})</span><span>${stitek(d.server.stav, d.server.text)}</span></div>` : ''}
 <div class="radek mala"><span class="slabe">návštěvníci 24 h / 7 dní</span><span>${d.navstevy && !d.navstevy.chyba ? `${d.navstevy.den} / ${d.navstevy.tyden}` : '–'}</span></div>
 <p class="akce mala" style="margin:10px 0 0">${odkaz(`https://github.com/${p.repo}`, 'GitHub')} ${odkaz(`https://github.com/${p.repo}/actions`, 'Actions')} ${odkaz(`https://github.com/${p.repo}/pulls`, 'Pull requesty')} ${odkaz(`/f/${p.id}`, 'Formulář zpětné vazby')}</p></div></div></section>
-<section id="github"><h2>GitHub</h2>${seznamGithub(d.github ? { repozitare: [d.github], ts: data.github?.ts } : null, nyni)}</section>
-<section id="nasazeni"><h2>Nasazení</h2><div class="karta">${seznamUdalosti(udalosti)}</div></section>
-<section id="chyby"><h2>Chyby z prohlížečů</h2><div class="karta">${seznamChyb(chyby, nyni, { projektId: p.id, zpetNa: `/p/${p.id}` })}</div></section>
-<section id="feedback"><h2>Zpětná vazba</h2><div class="karta">${seznamFeedback(feedback, { projektId: p.id, zpetNa: `/p/${p.id}` })}</div></section>
-<section id="incidenty"><h2>Výpadky (30 dní)</h2><div class="karta">${seznamIncidentu(incidenty)}</div></section>
-<section id="kontroly"><h2>Posledních ${kontroly.length} kontrol</h2><div class="karta tabulka"><table><thead><tr><th>Čas</th><th>Stav</th><th>Odezva</th><th>Verze</th><th>Detail</th></tr></thead><tbody>
-${kontroly.map((c) => `<tr><td>${e(kdy(c.ts))}</td><td>${stitek(c.stav)}</td><td>${c.ms} ms</td><td>${e(c.verze || '')}</td><td class="mala">${e(c.detail || '')}</td></tr>`).join('')}</tbody></table></div></section>`, { obnovit: true });
+<section id="podrobnosti"><h2>Podrobnosti</h2>
+${blok('chyby', 'Chyby z prohlížečů', chyby.length ? `<span class="var-text">${chyby.length} otevřených</span>` : 'žádné', `<div class="karta">${seznamChyb(chyby, nyni, { projektId: p.id, zpetNa: `/p/${p.id}` })}</div>`, chyby.length > 0)}
+${blok('feedback', 'Zpětná vazba', feedback.some((f) => !f.vyrizeno) ? `<span class="var-text">${feedback.filter((f) => !f.vyrizeno).length} nevyřízených</span>` : `${feedback.length}`, `<div class="karta">${seznamFeedback(feedback, { projektId: p.id, zpetNa: `/p/${p.id}` })}</div>`, feedback.some((f) => !f.vyrizeno))}
+${blok('incidenty', 'Výpadky za 30 dní', `${incidenty.filter((i) => i.stav === 'vypadek').length}`, `<div class="karta">${seznamIncidentu(incidenty)}</div>`)}
+${blok('github', 'GitHub', d.github?.selhane?.length ? `<span class="vyp-text">${d.github.selhane.length} červených</span>` : `${(d.github?.pullRequesty || []).length} PR`, seznamGithub(d.github ? { repozitare: [d.github], ts: data.github?.ts } : null, nyni))}
+${blok('nasazeni', 'Nasazení', udalosti[0] ? e(pred(udalosti[0].ts, nyni)) : 'zatím nic', `<div class="karta">${seznamUdalosti(udalosti)}</div>`)}
+${blok('kontroly', `Posledních ${kontroly.length} kontrol`, `${kontroly.filter((c) => c.stav !== 'ok').length} neprošlo`, `<div class="karta tabulka"><table><thead><tr><th>Čas</th><th>Stav</th><th>Odezva</th><th>Verze</th><th>Detail</th></tr></thead><tbody>
+${kontroly.map((c) => `<tr><td>${e(kdy(c.ts))}</td><td>${stitek(c.stav)}</td><td>${c.ms} ms</td><td>${e(c.verze || '')}</td><td class="mala">${e(c.detail || '')}</td></tr>`).join('')}</tbody></table></div>`)}
+</section>`, { obnovit: true });
 }

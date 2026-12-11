@@ -1,7 +1,7 @@
 # Projekt manager – předávací dokument
 
 > Celý projekt na jednom místě: pro nového vývojáře nebo AI asistenta v novém chatu. Společná pravidla všech
-> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.3.0. Instaluje se jako aplikace (PWA: `public/` = manifest, ikony, service worker).
+> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.4.0. Instaluje se jako aplikace (PWA: `public/` = manifest, ikony, service worker).
 
 ## Co to je
 
@@ -9,7 +9,7 @@ Jedna stránka a jeden kanál v mobilu pro všechny projekty správce (MatejSev)
 
 | Projekt | Web | Kde běží | Co Projekt manager kontroluje |
 |---|---|---|---|
-| fotbal-ai | `football-predictor.tail0bdcbc.ts.net` | domácí server (systemd), Tailscale Funnel | `/data/meta.json` (stáří predikcí: >3 h varování, >8 h výpadek), signál `fotbal-server` (20 min), vydání vs. `/version.json` |
+| fotbal-ai | `football-predictor.tail0bdcbc.ts.net` | domácí server (systemd), Tailscale Funnel | `/data/meta.json` (stáří predikcí: >3 h varování, >8 h „predikce neběží“ – také varování), signál `fotbal-server` (20 min), vydání vs. `/version.json` |
 | akcni-kuchar | `akcni-kuchar.tail0bdcbc.ts.net` | domácí server (Docker), Tailscale Funnel | `/backend/api/status` (recepty ≥ 1000, akce, stáří akcí, solver), signál `akcni-kuchar-server` (150 min), revize vs. poslední „Nasazení“ |
 | kdy-zapnout | `kdyzapnout.tachynous.workers.dev` | Cloudflare Workers | `/data/latest.json` (dnešní ceny, po 15 h i zítřejší), revize vs. `main` |
 
@@ -17,8 +17,9 @@ Projekt manager: `projekt-manager.tachynous.workers.dev`, repozitář `MatejSev/
 
 ## Jak to funguje
 
-Podrobně v [ARCHITECTURE.md](ARCHITECTURE.md). Zkráceně: cron každých 5 min → kontroly webů (potvrzení výpadku
-dvěma kontrolami) → incidenty a ntfy (trvající výpadek: připomenutí po 6 h); GitHub API každých 15 min (selhané
+Podrobně v [ARCHITECTURE.md](ARCHITECTURE.md). Zkráceně: cron každých 5 min → kontroly webů (každý požadavek až 3×;
+výpadek se potvrdí po 10 min, varování po 30 min; chyba Cloudflaru nebo všechny weby naráz = neověřeno) → incidenty;
+do ntfy jen potvrzené výpadky a jejich konec (trvající výpadek: připomenutí po 6 h); GitHub API každých 15 min (selhané
 workflow na `main` → ntfy); GoatCounter každou hodinu; 7:00 ranní přehled (v pondělí i týdenní souhrn, vynechaný se
 dožene do 12:00); 3:00 úklid. Každý krok cronu běží zvlášť a výsledek běhu je vidět v sekci **Systém** a v `/health`.
 Dostupnost se počítá z hodinových souhrnů (tabulka `dostupnost`), ne ze surových kontrol – kvůli limitu D1 zdarma.

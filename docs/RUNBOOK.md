@@ -5,15 +5,16 @@ nebo místo problému.
 
 | Upozornění | Co to znamená | Co udělat |
 |---|---|---|
-| 🔴 *Projekt: výpadek* | web 10 min nefunguje nebo nemá hlavní data | otevři přehled → detail kontroly; fotbal/kuchař: `ssh` na server → RUNBOOK projektu; kdy-zapnout: Cloudflare → Workers → kdyzapnout → Logs |
-| 🟠 *Projekt: varování* | web běží, ale něco nesedí (stará data, chybí zítřejší ceny, pomalý) | podle textu; často se vyřeší samo při dalším běhu sběru dat |
+| 🔴 *Projekt: web je nedostupný / problém s daty* | web nebo hlavní data aspoň 10 min nefungují (každá kontrola zkouší 3×) | otevři přehled → detail kontroly; fotbal/kuchař: `ssh` na server → RUNBOOK projektu; kdy-zapnout: Cloudflare → Workers → kdyzapnout → Logs |
+| (do mobilu nechodí) varování | web běží, ale něco nesedí (stará data, chybí zítřejší ceny, pomalý) – v přehledu a ranním přehledu | podle textu; často se vyřeší samo |
+| ✅ *Projekt: zase funguje* | výpadek skončil (2 dobré kontroly po sobě) | nic |
 | ✅ *zase v pořádku* | problém skončil (doba trvání ve zprávě) | nic |
 | 🔴 *server mlčí* | server neposlal signál déle než limit (fotbal 20 min, kuchař 150 min) | proud / internet / zamrzlý server; `ssh`, `systemctl --failed`, `docker ps` |
 | ❌ *„workflow“ selhal na main* | GitHub Actions na hlavní větvi selhal | klikni → otevře se běh → červený krok → log. Běh bez logu a bez kroků = **došly minuty Actions** (Settings → Billing) |
 | 🔴 / ↩️ *nasazení selhalo / vráceno* | nová verze neprošla ověřením, server se vrátil na předchozí | detail ve zprávě a v sekci Nasazení; opravit v kódu → nový commit / vydání |
 | 💬 *zpětná vazba* | nová zpráva z webu | přehled → Zpětná vazba → odpovědět e-mailem (je-li) → „Vyřízeno“ |
 | 🐞 *nová chyba v prohlížeči* | JavaScript na webu spadl návštěvníkovi | přehled → Chyby → zpráva + soubor:řádek; po opravě „Vyřešeno“ (vrátí-li se, přijde znovu) |
-| 🔴 *výpadek stále trvá* | připomenutí každých 6 h, dokud výpadek trvá | jako výpadek; plánovaná odstávka → **Údržba** |
+| 🔴 *stále nefunguje* | připomenutí každých 6 h, dokud výpadek trvá | jako výpadek; plánovaná odstávka → **Údržba** |
 | 🔧 *údržba skončila* | ztlumení vypršelo; „ale není v pořádku“ = projekt pořád nejede | jako výpadek, nebo prodloužit údržbu |
 | ☀️ *ranní přehled* (7:00) | souhrn: dostupnost, návštěvnost, co čeká; vynechaný se dožene do 12:00 | **když nepřijde ani do 12:00, nefunguje Projekt manager** → níže |
 | 📊 *uplynulý týden* (pondělí ráno) | dostupnost, výpadky, nasazení, návštěvnost a zprávy za 7 dní | nic, přehled |
@@ -52,6 +53,8 @@ jsou md soubory se standardem). Obsahuje odkazy na běhy, selhaný krok a výře
   „Poslat zkušební“ ukáže, jestli už to jde. ntfy.sh vrací 429 při moc zprávách z jedné adresy.
 - **Moc chyb z prohlížeče najednou:** do mobilu jich přijde nejvýš 5 za hodinu na projekt, všechny jsou v přehledu;
   po opravě **Vyřešit vše**.
-- **Moc upozornění na jedno:** výpadek se hlásí jednou při začátku a jednou při konci; trvalá varování jsou v sekci
-  „Vyžaduje pozornost“, ne v mobilu.
+- **Moc upozornění na jedno:** výpadek se hlásí jednou při začátku a jednou při konci; varování do mobilu nechodí.
+- **Upozornění na výpadek, ale web jede:** detail projektu → Podrobnosti → Posledních 50 kontrol ukáže přesnou chybu.
+  `chyba Cloudflaru` = problém Projekt manageru (počítá se jako neověřeno); `vypršel čas` u fotbal-ai / akcni-kuchar =
+  Tailscale Funnel na domácím serveru odpovídá pomalu (zkontroluj `tailscale status` na serveru).
 - **Zapomenuté heslo:** Cloudflare → projekt-manager → Settings → Variables and Secrets → `PM_HESLO` → nová hodnota.

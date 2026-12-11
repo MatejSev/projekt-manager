@@ -85,11 +85,8 @@ export async function souhrn(env, nyni) {
     cti(db, 'navstevnost', {}),
     db.prepare(`SELECT * FROM feedback ORDER BY vyrizeno, ts DESC LIMIT 40`).all(),
     db.prepare(`SELECT * FROM chyby WHERE vyreseno = 0 ORDER BY posledni DESC LIMIT 50`).all(),
-    // hodinové souhrny: 24 h = posledních 24 hodin (včetně rozběhnuté), 7 dní = 168
-    db.prepare(`SELECT projekt,
-        SUM(CASE WHEN hodina > ?1 THEN ok END) * 1.0 / SUM(CASE WHEN hodina > ?1 THEN n END) AS d24,
-        SUM(ok) * 1.0 / SUM(n) AS d7
-      FROM dostupnost WHERE hodina > ?2 GROUP BY projekt`).bind(hodina - 24, hodina - 168).all(),
+    // hodinové souhrny za 7 dní (3 × 168 řádků): z nich dostupnost 24 h, 7 dní i proužek po dnech
+    db.prepare(`SELECT projekt, hodina, n, ok FROM dostupnost WHERE hodina > ? ORDER BY hodina`).bind(hodina - 7 * 24).all(),
     db.prepare(`SELECT * FROM incidenty WHERE zacatek > ? OR konec IS NULL ORDER BY zacatek DESC LIMIT 30`).bind(nyni - 30 * 86400).all(),
     db.prepare(`SELECT * FROM udalosti ORDER BY ts DESC LIMIT 25`).all(),
     db.prepare(`SELECT * FROM signaly ORDER BY zdroj`).all(),
@@ -100,7 +97,9 @@ export async function souhrn(env, nyni) {
     stavSystemu(env, nyni),
   ]);
   const podle = (rows, k = 'projekt') => Object.fromEntries((rows.results || []).map((r) => [r[k], r]));
-  const dostupnost = podle(dost);
+  const hodiny = {};
+  for (const r of dost.results || []) (hodiny[r.projekt] ||= []).push(r);
+  const podil = (rows) => { const n = rows.reduce((a, r) => a + r.n, 0); return n ? rows.reduce((a, r) => a + r.ok, 0) / n : null; };
   const fbPocet = podle(fbN);
   const chPocet = podle(chN);
   const signaly = podle(sig, 'zdroj');
@@ -112,31 +111,36 @@ export async function souhrn(env, nyni) {
   const pozornost = [];
   for (const p of PROJEKTY) {
     const kontrola = meta[`posledni:${p.id}`] || null;
-    const stav = meta[`stav:${p.id}`]?.potvrzeny || kontrola?.stav || 'nevi';
+    const sm = meta[`stav:${p.id}`] || null;
+    const stav = sm?.potvrzeny || (kontrola?.stav === 'nejiste' ? 'nevi' : kontrola?.stav) || 'nevi';
+    const h = hodiny[p.id] || [];
     const udrzba = udrz[p.id]?.do > nyni ? udrz[p.id] : null;
     posledniKontrola = Math.max(posledniKontrola, kontrola?.ts || 0);
     const repo = repa[p.repo];
     const server = p.server ? vyhodnotServer(signaly[p.server], p.signalMin, nyni) : null;
     const d = {
       stav, kontrola, github: repo,
-      dostupnost24: dostupnost[p.id]?.d24 ?? null, dostupnost7: dostupnost[p.id]?.d7 ?? null,
+      dostupnost24: podil(h.filter((r) => r.hodina > hodina - 24)), dostupnost7: podil(h),
+      dny7: poDnech(h).slice(-7),
+      // poslední kontrola je horší než potvrzený stav, ale ještě netrvá dost dlouho na poplach
+      overuje: sm?.kandidat && sm.kandidat !== 'ok' && sm.potvrzeny === 'ok' ? { stav: sm.kandidat, od: sm.prvni || kontrola?.ts } : null,
       navstevy: navstevy?.[p.id] || null,
       feedback: fbPocet[p.id]?.n || 0, chyby: chPocet[p.id]?.n || 0,
       server, nasazeni: vyhodnotNasazeni(p, kontrola?.verze, repo, nyni), udrzba,
-      od: meta[`stav:${p.id}`]?.od || null,
+      od: sm?.od || null,
     };
     projekty.push({ p, d });
-    if (udrzba) pozornost.push({ stav: 'nevi', stitek: 'údržba', text: `${p.nazev}: upozornění ztlumená do ${prahaDatum(udrzba.do) === prahaDatum(nyni) ? '' : 'zítra '}${casHodin(udrzba.do)}`, odkaz: `/p/${p.id}` });
+    if (udrzba) pozornost.push({ typ: 'info', stav: 'nevi', stitek: 'údržba', text: `${p.nazev}: upozornění ztlumená do ${prahaDatum(udrzba.do) === prahaDatum(nyni) ? '' : 'zítra '}${casHodin(udrzba.do)}`, odkaz: `/p/${p.id}` });
     if (stav === 'vypadek' || stav === 'varovani') {
-      pozornost.push({ stav, stitek: stav === 'vypadek' ? 'výpadek' : 'varování', text: `${p.nazev}: ${(kontrola?.detail || []).join(', ')}`, odkaz: p.web });
+      pozornost.push({ typ: 'problem', stav, stitek: stav === 'vypadek' ? 'nefunguje' : 'varování', text: `${p.nazev}: ${(kontrola?.detail || []).join(', ')}`, odkaz: `/p/${p.id}`, od: sm?.od });
     }
     if (server && server.stav !== 'ok') {
       const rada = server.stav === 'nevi' ? ' (server ještě nikdy neposlal signál – zkontroluj token v nastavení serveru, docs/POSTUP.md)' : '';
-      pozornost.push({ stav: server.stav === 'nevi' ? 'varovani' : server.stav, stitek: 'server', text: `${p.nazev}: server – ${server.text}${rada}`, odkaz: '#servery' });
+      pozornost.push({ typ: 'problem', stav: server.stav === 'nevi' ? 'varovani' : server.stav, stitek: 'server', text: `${p.nazev}: server – ${server.text}${rada}`, odkaz: '#servery' });
     }
-    if (d.nasazeni?.stav === 'varovani') pozornost.push({ stav: 'varovani', stitek: 'nasazení', text: `${p.nazev}: ${d.nasazeni.text}`, odkaz: `https://github.com/${p.repo}/actions` });
-    if (d.feedback) pozornost.push({ stav: 'varovani', stitek: 'feedback', text: `${p.nazev}: ${d.feedback} nevyřízených zpráv`, odkaz: '#feedback' });
-    if (d.chyby) pozornost.push({ stav: 'varovani', stitek: 'chyby', text: `${p.nazev}: ${d.chyby} otevřených chyb z prohlížečů`, odkaz: '#chyby' });
+    if (d.nasazeni?.stav === 'varovani') pozornost.push({ typ: 'problem', stav: 'varovani', stitek: 'nasazení', text: `${p.nazev}: ${d.nasazeni.text}`, odkaz: `https://github.com/${p.repo}/actions` });
+    if (d.feedback) pozornost.push({ typ: 'ukol', stav: 'varovani', stitek: 'feedback', text: `${p.nazev}: ${d.feedback} nevyřízených zpráv`, odkaz: '#feedback' });
+    if (d.chyby) pozornost.push({ typ: 'ukol', stav: 'varovani', stitek: 'chyby', text: `${p.nazev}: ${d.chyby} otevřených chyb z prohlížečů`, odkaz: '#chyby' });
   }
   for (const r of github?.repozitare || []) {
     for (const w of r.selhane || (r.workflowy || []).filter((x) => x.stav === 'chyba')) {
@@ -144,19 +148,14 @@ export async function souhrn(env, nyni) {
       const rada = w.vysledek === 'startup_failure' ? ' – workflow se nespustil (chyba v souboru workflow / oprávněních)'
         : w.udalost === 'dynamic' && /security|filelock|soupsieve/i.test(w.jmeno) ? ' – zavři bezpečnostní upozornění (Security → Dependabot alerts), pokud je už opravené'
           : '';
-      pozornost.push({ stav: w.pr ? 'varovani' : 'vypadek', stitek: 'GitHub', text: `${r.repo.split('/')[1]}: „${w.jmeno}“ (${kde}) selhal${rada}`, odkaz: w.odkaz });
+      pozornost.push({ typ: w.pr || w.udalost === 'dynamic' ? 'ukol' : 'problem', stav: w.pr ? 'varovani' : 'vypadek', stitek: 'GitHub', text: `${r.repo.split('/')[1]}: „${w.jmeno}“ (${kde}) selhal${rada}`, odkaz: w.odkaz });
     }
     const dep = (r.pullRequesty || []).filter((x) => x.dependabot && x.ci !== 'chyba').length;
-    if (dep) pozornost.push({ stav: 'nevi', stitek: 'Dependabot', text: `${r.repo.split('/')[1]}: ${dep} PR s aktualizacemi (po zelených testech se sloučí samy)`, odkaz: `https://github.com/${r.repo}/pulls` });
+    if (dep) pozornost.push({ typ: 'info', stav: 'nevi', stitek: 'Dependabot', text: `${r.repo.split('/')[1]}: ${dep} PR s aktualizacemi (po zelených testech se sloučí samy)`, odkaz: `https://github.com/${r.repo}/pulls` });
     for (const i of (r.issues || []).filter((x) => x.stitky.includes('výpadek'))) {
-      pozornost.push({ stav: 'vypadek', stitek: 'issue', text: `${r.repo}: ${i.nazev}`, odkaz: i.odkaz });
+      pozornost.push({ typ: 'problem', stav: 'vypadek', stitek: 'issue', text: `${r.repo}: ${i.nazev}`, odkaz: i.odkaz });
     }
   }
-  // odezva za 24 h (graf v kartě projektu)
-  const odezvy = {};
-  const rows = await db.prepare(`SELECT projekt, ts, ms, stav FROM kontroly WHERE ts > ? ORDER BY ts`).bind(nyni - 86400).all();
-  for (const k of rows.results || []) (odezvy[k.projekt] ||= []).push([k.ts, k.ms, k.stav]);
-  for (const x of projekty) x.d.odezvy = odezvy[x.p.id] || [];
 
   const servery = (sig.results || []).map((s) => {
     const p = PROJEKTY.find((x) => x.server === s.zdroj);
@@ -164,13 +163,13 @@ export async function souhrn(env, nyni) {
   });
   const repozitare = github?.repozitare || [];
   if (system.beh && !system.beh.ok) {
-    pozornost.unshift({ stav: 'vypadek', stitek: 'Projekt manager', text: `${system.beh.text} – kontroly a upozornění neběží (Cloudflare → projekt-manager → Logs)`, odkaz: '#system' });
+    pozornost.unshift({ typ: 'problem', stav: 'vypadek', stitek: 'Projekt manager', text: `${system.beh.text} – kontroly a upozornění neběží (Cloudflare → projekt-manager → Logs)`, odkaz: '#system' });
   }
   if (system.ntfy && !system.ntfy.ok) {
-    pozornost.unshift({ stav: 'vypadek', stitek: 'ntfy', text: `upozornění do mobilu se nedaří poslat: ${system.ntfy.chyba || 'neznámá chyba'}`, odkaz: '#system' });
+    pozornost.unshift({ typ: 'problem', stav: 'vypadek', stitek: 'ntfy', text: `upozornění do mobilu se nedaří poslat: ${system.ntfy.chyba || 'neznámá chyba'}`, odkaz: '#system' });
   }
   if (system.cron?.chyby?.length) {
-    pozornost.push({ stav: 'varovani', stitek: 'Projekt manager', text: `poslední běh cronu: ${system.cron.chyby.join('; ')}`, odkaz: '#system' });
+    pozornost.push({ typ: 'info', stav: 'varovani', stitek: 'Projekt manager', text: `poslední běh cronu: ${system.cron.chyby.join('; ')}`, odkaz: '#system' });
   }
   const soucet = (rows) => (rows.results || []).reduce((s, r) => s + (r.n || 0), 0);
   const kpi = {
@@ -194,12 +193,14 @@ export async function detailProjektu(env, p, nyni) {
   const db = env.DB;
   const s = await souhrn(env, nyni);
   const x = s.projekty.find((y) => y.p.id === p.id);
-  const [hodiny, kontroly, inc, ud] = await Promise.all([
+  const [hodiny, kontroly, inc, ud, odezvy] = await Promise.all([
     db.prepare(`SELECT hodina, n, ok FROM dostupnost WHERE projekt = ? AND hodina > ? ORDER BY hodina`).bind(p.id, Math.floor(nyni / 3600) - 30 * 24).all(),
     db.prepare(`SELECT * FROM kontroly WHERE projekt = ? ORDER BY ts DESC LIMIT 50`).bind(p.id).all(),
     db.prepare(`SELECT * FROM incidenty WHERE projekt = ? AND (zacatek > ? OR konec IS NULL) ORDER BY zacatek DESC`).bind(p.id, nyni - 30 * 86400).all(),
     db.prepare(`SELECT * FROM udalosti WHERE projekt = ? ORDER BY ts DESC LIMIT 30`).bind(p.id).all(),
+    db.prepare(`SELECT ts, ms, stav FROM kontroly WHERE projekt = ? AND ts > ? ORDER BY ts`).bind(p.id, nyni - 86400).all(),
   ]);
+  x.d.odezvy = (odezvy.results || []).map((k) => [k.ts, k.ms, k.stav]);
   const dny = poDnech(hodiny.results || []);
   const celkem = dny.reduce((a, x) => [a[0] + x.ok, a[1] + x.n], [0, 0]);
   x.d.dostupnost30 = celkem[1] ? celkem[0] / celkem[1] : null;

@@ -2,6 +2,13 @@
 
 Nejnovější verze nahoře. Běžné změny nasazuje Cloudflare sám po každém commitu do `main`.
 
+## 1.4.0 – méně falešných poplachů, jednodušší přehled
+
+`git push` a tag; Cloudflare nasadí sám (včetně nového příznaku `global_fetch_strictly_public` ve `wrangler.jsonc`).
+Žádný ruční krok. Upozornění na varování od teď do mobilu nechodí – najdeš je nahoře v přehledu a v ranním přehledu.
+
+---
+
 ## 1.3.0 – údržba, sekce Systém, odolný cron, šetrnost k D1
 
 `git push` a tag; Cloudflare nasadí sám. Databáze se povýší sama (schéma 2: tabulka `dostupnost` se doplní ze

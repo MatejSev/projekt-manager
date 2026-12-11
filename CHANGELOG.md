@@ -6,6 +6,31 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.4.0] - 2026-12-11
+
+### Změněno – méně falešných poplachů
+- **Opraveno:** Kdy zapnout běží na stejné doméně jako Projekt manager (`*.tachynous.workers.dev`) a Cloudflare takovou
+  kontrolu bez příznaku `global_fetch_strictly_public` odmítá chybou 1042 → zapnuto ve `wrangler.jsonc`.
+- Každý požadavek se při síťové chybě, vypršení času (nově 15 s), 5xx, 403 nebo 429 zkusí **až 3×** (po 3 a 8 s).
+- Výpadek se potvrdí, až když trvá **aspoň 10 minut** (3 kontroly po sobě), varování po 30 minutách. Konec výpadku
+  po 2 dobrých kontrolách – web, který „bliká“, už neposílá střídavě výpadek / v pořádku.
+- **Do mobilu chodí jen potvrzené výpadky** (a jejich konec, připomenutí po 6 h). Varování (stará data, pomalá
+  odpověď, chybí zítřejší ceny) jsou jen v přehledu a v ranním přehledu.
+- Stará data nejsou výpadek webu: fotbal-ai s predikcemi staršími než 8 h = varování „predikce neběží (web jede)“;
+  Kdy zapnout bez dnešních cen do 1:00 = varování (data se po půlnoci přepínají).
+- Chyba Cloudflaru (1010, 1042…) nebo nedostupnost **všech** webů najednou = problém na straně Projekt manageru:
+  kontrola se zapíše jako „neověřeno“ a nic se nehlásí.
+- Upozornění rozlišuje „web je nedostupný“ a „problém s daty“; začátek výpadku je čas první neúspěšné kontroly.
+- Nedostupný web ukazuje poslední známou verzi.
+### Změněno – jednodušší přehled
+- Nahoře jedna věta („Všechno funguje“ / „Jedna věc potřebuje pozornost“) a jen to, co je opravdu potřeba řešit;
+  krátký výpadek, který se teprve ověřuje, je vidět jako „ověřuji…“ bez poplachu.
+- Kompaktní karty projektů: stav, 7 dní dostupnosti jako čtverečky, návštěvy dnes, verze (✓ aktuální), server,
+  čekající zprávy a chyby.
+- **K vyřízení:** jen nevyřízená zpětná vazba, otevřené chyby z prohlížečů a PR s červenými testy.
+- GitHub, nasazení, servery, výpadky a systém jsou sbalené v **Podrobnostech** (problém se rozbalí sám); v detailu
+  projektu stejně. Stažení chyb pro AI, instalace a odhlášení jsou v menu ⋯. Zmizely dlaždice s čísly a lišta sekcí.
+
 ## [1.3.0] - 2026-12-04
 
 ### Přidáno

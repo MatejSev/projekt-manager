@@ -27,13 +27,30 @@ import { konecUdrzby, udrzby } from './udrzba.js';
 export const PRIPOMENOUT_S = 6 * 3600;
 
 const panel = (env, cesta = '/') => (env.PM_URL ? `${env.PM_URL.replace(/\/$/, '')}${cesta}` : null);
-const NAZEV = { ok: 'v pořádku', varovani: 'varování', vypadek: 'výpadek' };
+const NAZEV = { ok: 'v pořádku', varovani: 'varování', vypadek: 'výpadek', nejiste: 'neověřeno' };
 
 const trvani = (od, nyni) => pred(od, nyni).replace('před ', '');
+
+/** Popis problému do upozornění: nedostupný web × problém s daty (web jede). */
+const coSeDeje = (k) => (k.druh === 'data' ? 'problém s daty' : 'web je nedostupný');
+
+/**
+ * Když selže úplně každý web najednou, je skoro jistě problém u Projekt manageru (síť Cloudflaru),
+ * ne u tří nezávislých webů – takové kolo se nepočítá.
+ */
+export function vsechnyDole(vysledky) {
+  return vysledky.length >= 2 && vysledky.every(([, k]) => k.stav === 'vypadek' && k.druh === 'web');
+}
 
 export async function kontrolujWeby(env, nyni, fetchFn = fetch) {
   const db = env.DB;
   const vysledky = await Promise.all(PROJEKTY.map(async (p) => [p, await zkontroluj(p, nyni, fetchFn)]));
+  if (vsechnyDole(vysledky)) {
+    for (const [, k] of vysledky) {
+      k.stav = 'nejiste';
+      k.detail.push('nedostupné byly všechny weby najednou – nejspíš výpadek sítě u Projekt manageru, nepočítá se');
+    }
+  }
   const udrz = await udrzby(db);
   for (const [p, k] of vysledky) {
     await db.batch([
@@ -41,31 +58,44 @@ export async function kontrolujWeby(env, nyni, fetchFn = fetch) {
         .bind(p.id, nyni, k.stav, k.ms, k.detail.join(' · '), k.verze?.verze || null),
       doSouhrnu(db, p.id, nyni, k.stav, k.ms),
     ]);
+    // nedostupný web neřekne verzi – ukazovat poslední známou
+    if (!k.verze) k.verze = (await cti(db, `posledni:${p.id}`, null))?.verze || null;
     await zapis(db, `posledni:${p.id}`, { ...k, ts: nyni });
     const ticho = udrz[p.id]?.do > nyni;                                 // údržba: zapisovat, ale nehlásit
     let { stav, zmena } = prechod(await cti(db, `stav:${p.id}`, null), k.stav, nyni);
-    if (!zmena && stav.potvrzeny === 'vypadek' && nyni - (stav.pripomenuto || stav.od) >= PRIPOMENOUT_S) {
+    if (!zmena && stav.potvrzeny === 'vypadek' && stav.ohlaseno && nyni - (stav.pripomenuto || stav.od) >= PRIPOMENOUT_S) {
       stav = { ...stav, pripomenuto: nyni };
       if (!ticho) {
-        await upozorni(env, { titulek: `🔴 ${p.nazev}: výpadek stále trvá`, zprava: `Trvá ${trvani(stav.od, nyni)}.\n${k.detail.join('\n')}`, priorita: 4, stitky: ['rotating_light'], odkaz: panel(env, `/p/${p.id}`) });
+        await upozorni(env, { titulek: `🔴 ${p.nazev}: stále nefunguje`, zprava: `Trvá ${trvani(stav.od, nyni)}.\n${k.detail.join('\n')}`, priorita: 4, stitky: ['rotating_light'], odkaz: panel(env, `/p/${p.id}`) });
+      }
+    }
+    if (zmena) {
+      if (zmena.z !== 'ok') {
+        await db.prepare(`UPDATE incidenty SET konec = ? WHERE projekt = ? AND konec IS NULL`).bind(nyni, p.id).run();
+      }
+      if (zmena.na !== 'ok') {
+        await db.prepare(`INSERT INTO incidenty (projekt, stav, zacatek, popis) VALUES (?, ?, ?, ?)`)
+          .bind(p.id, zmena.na, stav.od, k.detail.join(' · ')).run();
+      }
+      // Do mobilu jen to, co je potřeba řešit hned: potvrzený výpadek (≥ 10 min) a jeho konec.
+      // Varování (stará data, pomalá odpověď…) jsou v přehledu a v ranním přehledu.
+      if (zmena.na === 'vypadek' && !ticho) {
+        await upozorni(env, { titulek: `🔴 ${p.nazev}: ${coSeDeje(k)}`, zprava: `Od ${casHodin(stav.od)}.\n${k.detail.join('\n')}`, priorita: 5, stitky: ['rotating_light'], odkaz: panel(env, `/p/${p.id}`) });
+        stav = { ...stav, ohlaseno: true };
+      } else if (zmena.z === 'vypadek' && zmena.ohlaseno && !ticho) {
+        await upozorni(env, {
+          titulek: `✅ ${p.nazev}: zase funguje`,
+          zprava: `Výpadek trval ${trvani(zmena.od, nyni)}.${zmena.na === 'varovani' ? `\nZůstává: ${k.detail.join(', ')}` : ''}`,
+          priorita: 3, stitky: ['white_check_mark'], odkaz: p.web,
+        });
       }
     }
     await zapis(db, `stav:${p.id}`, stav);
-    if (!zmena) continue;
-    if (zmena.z !== 'ok') {
-      await db.prepare(`UPDATE incidenty SET konec = ? WHERE projekt = ? AND konec IS NULL`).bind(nyni, p.id).run();
-    }
-    if (zmena.na !== 'ok') {
-      await db.prepare(`INSERT INTO incidenty (projekt, stav, zacatek, popis) VALUES (?, ?, ?, ?)`)
-        .bind(p.id, zmena.na, nyni, k.detail.join(' · ')).run();
-    }
-    if (ticho) continue;
-    await upozorni(env, zmena.na === 'ok'
-      ? { titulek: `✅ ${p.nazev}: zase v pořádku`, zprava: `Problém trval ${trvani(zmena.od, nyni)}.`, priorita: 3, stitky: ['white_check_mark'], odkaz: p.web }
-      : { titulek: `${zmena.na === 'vypadek' ? '🔴' : '🟠'} ${p.nazev}: ${NAZEV[zmena.na]}`, zprava: k.detail.join('\n'), priorita: zmena.na === 'vypadek' ? 5 : 4, stitky: ['rotating_light'], odkaz: panel(env, `/p/${p.id}`) });
   }
   return vysledky;
 }
+
+const casHodin = (ts) => new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ts * 1000));
 
 /** Servery, které přestaly posílat signál (nebo zase začaly). */
 export async function kontrolujSignaly(env, nyni) {
@@ -132,7 +162,7 @@ export async function ranniPrehled(env, nyni) {
     + `${d.navstevy && !d.navstevy.chyba ? `, ${d.navstevy.den} návštěvníků` : ''}${d.feedback ? `, ${d.feedback} zpráv` : ''}${d.chyby ? `, ${d.chyby} chyb` : ''}`
     + `${d.udrzba ? ' (údržba)' : ''}`);
   if (s.system.cron?.chyby?.length) radky.push(`⚠️ Projekt manager: ${s.system.cron.chyby.join('; ')}`);
-  const pozor = s.pozornost.filter((x) => x.stitek !== 'Dependabot').length;
+  const pozor = s.pozornost.filter((x) => x.typ !== 'info').length;
   await upozorni(env, {
     titulek: pozor ? `☀️ Projekt manager: ${pozor} věcí k vyřízení` : '☀️ Projekt manager: vše v pořádku',
     zprava: radky.join('\n'), priorita: 2, stitky: ['sunny'], odkaz: panel(env),

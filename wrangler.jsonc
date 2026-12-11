@@ -5,6 +5,9 @@
   "name": "projekt-manager",
   "main": "src/index.js",
   "compatibility_date": "2026-11-01",
+  // fetch() jde přes veřejný internet: bez toho Cloudflare odmítá kontrolu webu na stejné doméně
+  // (kdyzapnout.tachynous.workers.dev) chybou 1042 → falešné výpadky
+  "compatibility_flags": ["global_fetch_strictly_public"],
   "workers_dev": true,
   // ikony, manifest a service worker aplikace (instalace na počítač i mobil); vše ostatní obsluhuje Worker
   "assets": { "directory": "./public" },

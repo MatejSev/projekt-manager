@@ -1,7 +1,7 @@
 {
   "name": "projekt-manager",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Projekt manager: monitoring, návštěvnost, zpětná vazba a chyby všech projektů na jednom místě (Cloudflare Worker + D1).",
   "type": "module",
   "engines": {

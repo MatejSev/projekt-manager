@@ -24,7 +24,7 @@
 | `index.js` | router, přihlášení, bezpečnostní hlavičky, `scheduled()` |
 | `projekty.js` | **seznam projektů** (web, repo, druh kontroly, server, povolené adresy) |
 | `kontroly.js` | kontrola webu zvenku + hodnoticí funkce dat každého projektu (čisté funkce) |
-| `stav.js` | přechody stavu: zhoršení po 2 kontrolách, zlepšení hned (žádné falešné poplachy) |
+| `stav.js` | přechody stavu: výpadek až po 10 min, varování po 30 min, zlepšení po 2 kontrolách (žádné falešné poplachy) |
 | `hlidani.js` | co dělá cron: kontroly, incidenty, signály, GitHub, návštěvnost, ranní a týdenní přehled, úklid – každý krok zvlášť, výsledek běhu do meta `cron` |
 | `udrzba.js` | údržba = ztlumení upozornění projektu (meta `udrzba:<id>`) |
 | `souhrn.js` | data pro přehled: dostupnost, nasazení (běží poslední verze?), „Vyžaduje pozornost“ |
@@ -38,8 +38,11 @@
 
 - **ok / varování / výpadek** podle kontroly; výpadek = web nebo jeho hlavní data nefungují, varování = běží, ale
   něco nesedí (stará data, chybí zítřejší ceny, pomalá odpověď…).
-- Potvrzený stav se mění při zhoršení až po **2 kontrolách po sobě** (10 min), při zlepšení hned. Každá změna =
-  incident + ntfy.
+- Každý požadavek kontroly se při přechodné chybě (síť, timeout 15 s, 5xx, 403, 429) zkusí až 3×. Chybová stránka
+  Cloudflaru (10xx) nebo nedostupnost všech webů najednou = **neověřeno** (problém Projekt manageru) – stav se nemění.
+- Potvrzený stav se mění při zhoršení až podle **doby trvání** (výpadek ≥ 10 min, varování ≥ 30 min), při zlepšení
+  po 2 dobrých kontrolách. Každá změna = incident; **ntfy jen pro výpadek** (a jeho konec, pokud byl ohlášen).
+- Stará data = varování, ne výpadek (web jede). Výpadek = web nebo hlavní data nedostupná / nepoužitelná.
 - **Nasazení:** `release` (fotbal-ai) porovná `verze` z `/version.json` s posledním vydáním; `commit` porovná
   `revize` s posledním commitem na `main` (akcni-kuchar s posledním úspěšným během workflow „Nasazení“, protože
   denní commity akcí obraz nemění). Zaostává-li web déle než 90 min (vydání 2 h) → varování.

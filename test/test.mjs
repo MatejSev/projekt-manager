@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { d1 } from './d1.mjs';
 import worker from '../src/index.js';
-import { hodnotFotbal, hodnotKdyZapnout, hodnotKuchar, zkontroluj } from '../src/kontroly.js';
+import { OPAKOVANI, hodnotFotbal, hodnotKdyZapnout, hodnotKuchar, zkontroluj } from '../src/kontroly.js';
 import { prechod } from '../src/stav.js';
 import { shrnBehy, zmenyWorkflow } from '../src/github.js';
 import { overFeedback } from '../src/api.js';
@@ -15,13 +15,14 @@ import { kontrolujWeby } from '../src/hlidani.js';
 import { PROJEKTY } from '../src/projekty.js';
 
 const NYNI = Math.floor(Date.UTC(2026, 11, 2, 12, 0) / 1000);   // 13:00 Praha
+OPAKOVANI.pauzy = [0, 0];                                         // opakování požadavků bez čekání
 const iso = (ts) => new Date(ts * 1000).toISOString();
 
 // ── čisté funkce ──
 test('fotbal: stáří dat', () => {
   assert.equal(hodnotFotbal({ gen: iso(NYNI - 600), days: [{ n: 5 }] }, NYNI).stav, 'ok');
   assert.equal(hodnotFotbal({ gen: iso(NYNI - 4 * 3600), days: [{ n: 5 }] }, NYNI).stav, 'varovani');
-  assert.equal(hodnotFotbal({ gen: iso(NYNI - 9 * 3600) }, NYNI).stav, 'vypadek');
+  assert.equal(hodnotFotbal({ gen: iso(NYNI - 9 * 3600) }, NYNI).stav, 'varovani');               // stará data ≠ nefunkční web
   assert.equal(hodnotFotbal({}, NYNI).stav, 'vypadek');
   assert.equal(hodnotFotbal({ gen: iso(NYNI), days: [{ n: 0 }] }, NYNI).stav, 'varovani');
 });
@@ -45,16 +46,47 @@ test('kdy-zapnout: dnešní a zítřejší ceny', () => {
   assert.equal(hodnotKdyZapnout({ days: { [dnes]: { eur: hodiny }, [zitra]: { eur: hodiny } } }, vecer).stav, 'ok');
 });
 
-test('přechody stavu: zhoršení až po 2 kontrolách, zlepšení hned', () => {
-  let r = prechod(null, 'vypadek', 1);
+test('přechody stavu: výpadek až po 10 min, varování po 30 min, zlepšení po 2 kontrolách, nejisté nic nemění', () => {
+  let r = prechod(null, 'vypadek', 0);
   assert.equal(r.zmena, null);
-  r = prechod(r.stav, 'vypadek', 2);
-  assert.deepEqual(r.zmena, { z: 'ok', na: 'vypadek', od: 1 });
-  r = prechod(r.stav, 'ok', 3);
+  r = prechod(r.stav, 'vypadek', 300);
+  assert.equal(r.zmena, null);                                                                     // 5 min – ještě ne
+  r = prechod(r.stav, 'nejiste', 450);
+  assert.equal(r.zmena, null);
+  r = prechod(r.stav, 'vypadek', 600);
+  assert.deepEqual(r.zmena, { z: 'ok', na: 'vypadek', od: 0, ohlaseno: false });
+  assert.equal(r.stav.od, 0);                                                                     // výpadek trvá od první neúspěšné kontroly
+  r = prechod({ ...r.stav, ohlaseno: true }, 'ok', 900);
+  assert.equal(r.zmena, null);                                                                     // jedna dobrá kontrola nestačí
+  r = prechod(r.stav, 'ok', 1200);
   assert.equal(r.zmena.na, 'ok');
-  r = prechod(r.stav, 'varovani', 4);
-  r = prechod(r.stav, 'ok', 5);                                                                    // jednorázový výkyv
+  assert.equal(r.zmena.ohlaseno, true);
+  // výkyv: chvilku dole, pak zase nahoře – žádná změna
+  r = prechod(r.stav, 'vypadek', 1500);
+  r = prechod(r.stav, 'ok', 1800);
+  r = prechod(r.stav, 'vypadek', 2100);
+  r = prechod(r.stav, 'vypadek', 2400);
   assert.equal(r.zmena, null);
+  // varování musí trvat 30 min
+  let v = prechod(null, 'varovani', 0);
+  for (const t of [300, 600, 900, 1200, 1500]) { v = prechod(v.stav, 'varovani', t); assert.equal(v.zmena, null); }
+  v = prechod(v.stav, 'varovani', 1800);
+  assert.equal(v.zmena.na, 'varovani');
+});
+
+test('zkontroluj: přechodná chyba se zopakuje; chyba Cloudflaru = nejisté; stará data ≠ výpadek webu', async () => {
+  let pokusu = 0;
+  const kolisavy = async (url) => {
+    if (url.endsWith('.net/') && pokusu++ < 2) throw new Error('connection reset');
+    if (url.includes('/data/meta.json')) return Response.json({ gen: iso(NYNI - 10 * 3600), days: [{ n: 3 }] });
+    return new Response('{}');
+  };
+  const k = await zkontroluj(PROJEKTY[0], NYNI, kolisavy);
+  assert.equal(pokusu, 3);
+  assert.equal(k.stav, 'varovani');
+  assert.equal(k.druh, 'data');
+  const cf = await zkontroluj(PROJEKTY[2], NYNI, async () => new Response('error code: 1042', { status: 403 }));
+  assert.equal(cf.stav, 'nejiste');
 });
 
 test('GitHub: nejnovější běh každého workflow, bez PR', () => {
@@ -243,7 +275,7 @@ test('Worker: signály ze serverů a události nasazení', async () => {
   assert.equal((await env.DB.prepare('SELECT stav FROM udalosti').first()).stav, 'navrat');
 });
 
-test('kontroly webů: incident se otevře po 2 kontrolách a zavře; ntfy', async () => {
+test('kontroly webů: upozornění až po 10 min výpadku, konec po 2 dobrých kontrolách; ntfy', async () => {
   const ntfy = [];
   const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
   const puvodni = globalThis.fetch;
@@ -261,21 +293,58 @@ test('kontroly webů: incident se otevře po 2 kontrolách a zavře; ntfy', asyn
     const { zajistiSchema } = await import('../src/db.js');
     await zajistiSchema(env.DB);
     await kontrolujWeby(env, NYNI, falesny);
-    assert.equal(ntfy.length, 0);                                                                 // první selhání se jen zapíše
     await kontrolujWeby(env, NYNI + 300, falesny);
+    assert.equal(ntfy.length, 0);                                                                 // 5 min – jen se zapisuje
+    await kontrolujWeby(env, NYNI + 600, falesny);
     assert.equal(ntfy.length, 1);
-    assert.match(ntfy[0].title, /Kdy zapnout.*výpadek/i);
+    assert.match(ntfy[0].title, /Kdy zapnout: web je nedostupný/);
     assert.equal(ntfy[0].topic, 'kanal');
     dole = false;
-    await kontrolujWeby(env, NYNI + 600, falesny);
+    await kontrolujWeby(env, NYNI + 900, falesny);
+    assert.equal(ntfy.length, 1);
+    await kontrolujWeby(env, NYNI + 1200, falesny);
     assert.equal(ntfy.length, 2);
-    assert.match(ntfy[1].title, /zase v pořádku/);
+    assert.match(ntfy[1].title, /zase funguje/);
     const inc = await env.DB.prepare('SELECT * FROM incidenty').all();
     assert.equal(inc.results.length, 1);
-    assert.equal(inc.results[0].konec, NYNI + 600);
+    assert.equal(inc.results[0].zacatek, NYNI);
+    assert.equal(inc.results[0].konec, NYNI + 1200);
   } finally {
     globalThis.fetch = puvodni;
   }
+});
+
+test('kontroly webů: když nejde žádný web, je to problém Projekt manageru – nic se nehlásí', async () => {
+  const ntfy = [];
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
+  const { zajistiSchema } = await import('../src/db.js');
+  await zajistiSchema(env.DB);
+  const nic = async (url, init) => {
+    if (String(url).startsWith('https://ntfy.example')) { ntfy.push(JSON.parse(init.body)); return new Response('{}'); }
+    throw new Error('network unreachable');
+  };
+  await sInternetem(nic, async () => { for (let i = 0; i < 6; i++) await kontrolujWeby(env, NYNI + i * 300, nic); });
+  assert.equal(ntfy.length, 0);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) AS n FROM incidenty').first()).n, 0);
+  assert.equal((await env.DB.prepare(`SELECT stav FROM kontroly LIMIT 1`).first()).stav, 'nejiste');
+});
+
+test('kontroly webů: varování (stará data) do mobilu nechodí', async () => {
+  const ntfy = [];
+  const env = prostredi({ NTFY_URL: 'https://ntfy.example/kanal' });
+  const { zajistiSchema } = await import('../src/db.js');
+  await zajistiSchema(env.DB);
+  const fake = internet({ ntfy });
+  const stara = async (url, init) => {
+    const u = String(url);
+    if (u.includes('/data/meta.json')) return Response.json({ gen: iso(NYNI - 10 * 3600), days: [{ n: 3 }] });
+    if (u.includes('/data/latest.json')) return Response.json({ days: { [prahaDatum(NYNI)]: { eur: Array(24).fill(90) }, [prahaDatum(NYNI, 1)]: { eur: Array(24).fill(90) } } });
+    if (u.includes('/backend/api/status')) return Response.json({ recipes: 5000, offers: 100, offers_generated_at: iso(NYNI) });
+    return fake(url, init);
+  };
+  await sInternetem(stara, async () => { for (let i = 0; i <= 8; i++) await kontrolujWeby(env, NYNI + i * 300, stara); });
+  assert.deepEqual(ntfy.map((n) => n.title), []);
+  assert.equal(JSON.parse((await env.DB.prepare(`SELECT v FROM meta WHERE k = 'stav:fotbal-ai'`).first()).v).potvrzeny, 'varovani');
 });
 
 test('zkontroluj: nedostupný web', async () => {
@@ -376,7 +445,7 @@ test('Worker: detail projektu, graf odezvy, CSP', async () => {
   assert.match(t, /rel="manifest"/);
   assert.equal((await worker.fetch(pozadavek('/p/neexistuje', { headers: { cookie: c } }), env)).status, 404);
   const p = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
-  assert.match(p, /weby v pořádku/);
+  assert.match(p, /K vyřízení/);
   assert.match(p, /href="\/p\/kdy-zapnout"/);
 });
 
@@ -513,6 +582,7 @@ test('údržba: výpadek se zapíše, ale nehlásí; po skončení jedno upozorn
   const dole = (id) => id === 'kdy-zapnout';
   await sInternetem(internet({ ntfy, dole }), () => hlidej(env, nyni * 1000));
   await sInternetem(internet({ ntfy, dole }), () => hlidej(env, (nyni + 300) * 1000));
+  await sInternetem(internet({ ntfy, dole }), () => hlidej(env, (nyni + 600) * 1000));
   assert.equal(ntfy.filter((n) => /Kdy zapnout/.test(n.title)).length, 0);
   assert.equal((await env.DB.prepare(`SELECT COUNT(*) AS n FROM incidenty WHERE projekt = 'kdy-zapnout' AND konec IS NULL`).first()).n, 1);
   const t = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
@@ -537,8 +607,8 @@ test('dlouhý výpadek: připomenutí po 6 h, ne dřív', async () => {
   });
   const tituly = ntfy.filter((n) => /Fotbal AI/.test(n.title)).map((n) => n.title);
   assert.equal(tituly.length, 2);
-  assert.match(tituly[0], /výpadek$/);
-  assert.match(tituly[1], /stále trvá/);
+  assert.match(tituly[0], /web je nedostupný$/);
+  assert.match(tituly[1], /stále nefunguje/);
 });
 
 test('chyby JS: do mobilu max. 5 nových za hodinu na projekt', async () => {
