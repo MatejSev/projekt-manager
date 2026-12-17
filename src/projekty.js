@@ -13,6 +13,7 @@
 //              se porovná s main přes GitHub compare) nebo "release" (verze = poslední vydání)
 //   datove     cesty, jejichž změny nevyžadují nové nasazení (data v gitu)
 //   puvody     další adresy, ze kterých smí web posílat chyby a feedback
+//   odpovedi   odpovědi návštěvníků v Google Formulářích (vidí jen přihlášený majitel formuláře)
 // ───────────────────────────────────────────────────────────────
 
 export const PROJEKTY = [
@@ -26,6 +27,7 @@ export const PROJEKTY = [
     signalMin: 20,             // fbx-health posílá signál každých 5 min
     vlastniUpozorneni: true,   // fbx-health sám posílá ntfy – Projekt manager hlásí jen úplné ztracení signálu
     nasazeni: 'release',       // server si sám nasadí nejnovější vydání (fbx autonasazení)
+    odpovedi: 'https://docs.google.com/forms/d/16T0lJ517SjNICxyB_cf7dcGHHyMQ0kiCJcyKuujUQs8/edit#responses',
     puvody: [],
   },
   {
@@ -38,6 +40,7 @@ export const PROJEKTY = [
     signalMin: 150,            // akcni-job@update posílá signál každou hodinu
     nasazeni: 'commit',
     datove: ['data/offers/'],  // denní akce z letáků obraz nemění
+    odpovedi: 'https://docs.google.com/forms/d/1TxtIHvCbYMDEkJAOiCQAFT7GUC1GJMdXvfpRp4GrL_0/edit#responses',
     puvody: [],
   },
   {
@@ -48,6 +51,7 @@ export const PROJEKTY = [
     kontrola: 'kdyzapnout',
     nasazeni: 'commit',
     datove: ['public/data/'],  // denní ceny doplňuje Worker sám, nové nasazení nepotřebují
+    odpovedi: 'https://docs.google.com/forms/d/1pGD-ZgZGP27Xg0EvQ4mIIm_4Fe3V4kXmlGKhSB3yelU/edit#responses',
     puvody: ['https://matejsev.github.io'],   // záloha na GitHub Pages
   },
 ];

@@ -75,7 +75,7 @@ pre.text{font-family:inherit;font-size:14px}
 .dostupnost{display:flex;gap:10px;align-items:center;font-size:14px}.dny7{display:flex;gap:3px}.dny7 i{width:14px;height:14px;border-radius:3px;background:var(--okraj)}
 .dny7 i.ok{background:var(--ok)}.dny7 i.varovani{background:var(--var)}.dny7 i.vypadek{background:var(--vyp)}
 dl.cisla{display:flex;flex-wrap:wrap;gap:6px 22px;margin:0;font-size:14px}dl.cisla dt{font-size:12px;color:var(--slabe)}dl.cisla dd{margin:0;font-weight:600}
-.cipy{display:flex;flex-wrap:wrap;gap:6px}.cip{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--varbg);color:var(--var);text-decoration:none;font-weight:600}.cip.spatne{background:var(--vypbg);color:var(--vyp)}
+.cipy{display:flex;flex-wrap:wrap;gap:6px}.cip{font-size:13px;padding:2px 10px;border-radius:999px;background:var(--varbg);color:var(--var);text-decoration:none;font-weight:600}.odpovedi h3{margin:0}.odpovedi p{margin:2px 0 0}.odpovedi .cipy{margin-top:10px}.cip.odkaz{background:var(--okraj);color:var(--text)}.cip.odkaz:hover{background:var(--bg)}.cip.spatne{background:var(--vypbg);color:var(--vyp)}
 .odkazy{display:flex;gap:14px;margin-top:auto!important;padding-top:4px}
 details.ovladani summary{list-style:none}details.ovladani summary::-webkit-details-marker{display:none}
 details.blok{background:var(--karta);border:1px solid var(--okraj);border-radius:12px;margin:0 0 8px}
@@ -214,7 +214,7 @@ ${d.udrzba ? `<p class="slabe mala">🔧 údržba do ${e(casHodin(d.udrzba.do))}
 ${d.server ? `<div><dt>Server</dt><dd>${d.server.stav === 'ok' ? '<span class="ok-text">✓</span>' : `<span class="${d.server.stav === 'vypadek' ? 'vyp-text' : 'var-text'}">${e(d.server.text)}</span>`}</dd></div>` : ''}
 </dl>
 ${cekaji ? `<p class="cipy">${cekaji}</p>` : ''}
-<p class="odkazy mala"><a href="/p/${e(p.id)}">Detail</a>${odkaz(p.web, 'Web')}${odkaz(`https://github.com/${p.repo}`, 'GitHub')}</p>
+<p class="odkazy mala"><a href="/p/${e(p.id)}">Detail</a>${odkaz(p.web, 'Web')}${p.odpovedi ? odkaz(p.odpovedi, 'Odpovědi') : ''}${odkaz(`https://github.com/${p.repo}`, 'GitHub')}</p>
 ${ovladaniUdrzby(p.id, d.udrzba, '/')}</article>`;
 }
 
@@ -228,6 +228,14 @@ function hlavicka(nejhorsi, data, nyni, zpet = false) {
 <a href="/export/chyby.md" download title="Všechny chyby (GitHub Actions s logy, weby, servery, prohlížeče) v jednom souboru – vlož ho do chatu s AI">Stáhnout chyby pro AI</a>
 <button type="button" id="instalovat" hidden>Nainstalovat aplikaci</button>
 <form method="post" action="/odhlaseni"><button type="submit">Odhlásit</button></form></div></details></div></header>`;
+}
+
+/** Odkazy na odpovědi návštěvníků v Google Formulářích (zpětná vazba z webů chodí tam). */
+function odpovediFormularu(projekty) {
+  const s = projekty.filter((p) => p.odpovedi);
+  if (!s.length) return '';
+  return `<div class="karta odpovedi"><h3>Zpětná vazba z formulářů</h3><p class="slabe mala">Odpovědi lidí z webů (Google Formuláře, otevře se přihlášený účet Google)</p>
+<p class="cipy">${s.map((p) => `<a class="cip odkaz" href="${e(p.odpovedi)}" target="_blank" rel="noopener">${e(p.nazev)} ↗</a>`).join('')}</p></div>`;
 }
 
 /** Sbalitelný blok podrobností (souhrnText je už escapované HTML). */
@@ -324,7 +332,8 @@ export function prehled(data, nyni, { ntfy = '' } = {}) {
 ${stavNahore(data, nyni)}
 <section id="projekty"><h2 class="sr">Projekty</h2><div class="mrizka">${projekty.map((x) => kartaProjektu(x.p, x.d, nyni)).join('')}</div></section>
 <section id="vyrizeni"><h2>K vyřízení ${pocet(kVyrizeni)}</h2>
-${kVyrizeni ? '' : '<p class="slabe">Nic nečeká. Nové zprávy z webů a chyby z prohlížečů se objeví tady.</p>'}
+${odpovediFormularu(projekty.map((x) => x.p))}
+${kVyrizeni ? '' : '<p class="slabe">Nic dalšího nečeká. Nové zprávy z webů a chyby z prohlížečů se objeví tady.</p>'}
 ${nevyrizene.length ? `<div class="karta" id="feedback"><h3>Zpětná vazba (${nevyrizene.length})</h3>${seznamFeedback(nevyrizene)}</div>` : '<span id="feedback"></span>'}
 ${chyby.length ? `<div class="karta" id="chyby"><h3>Chyby z prohlížečů (${chyby.length})</h3>${seznamChyb(chyby, nyni)}</div>` : '<span id="chyby"></span>'}
 ${ghUkoly.length ? `<div class="karta"><h3>GitHub (${ghUkoly.length})</h3><ul class="seznam">${ghUkoly.map((x) => `<li>${odkaz(x.odkaz, x.text)}</li>`).join('')}</ul></div>` : ''}
@@ -337,7 +346,7 @@ ${blok('incidenty', 'Výpadky za 30 dní', otevreneVypadky ? `<span class="vyp-t
 ${blok('system', 'Systém', sysProblem ? '<span class="vyp-text">potřebuje pozornost</span>' : 'v pořádku', sekceSystem(data, nyni, ntfy), sysProblem)}
 ${feedback.some((f) => f.vyrizeno) ? blok('vyrizeno', 'Vyřízená zpětná vazba', `${feedback.filter((f) => f.vyrizeno).length}`, `<div class="karta">${seznamFeedback(feedback.filter((f) => f.vyrizeno))}</div>`) : ''}
 </section>
-<p class="slabe mala paticka">Projekt manager ${e(data.verze || '')} · formuláře zpětné vazby: ${projekty.map((x) => odkaz(`/f/${x.p.id}`, x.p.nazev)).join(', ')}</p>`, { obnovit: true });
+<p class="slabe mala paticka">Projekt manager ${e(data.verze || '')}</p>`, { obnovit: true });
 }
 
 /** Detail projektu: /p/<id> */
@@ -356,10 +365,10 @@ ${ovladaniUdrzby(p.id, d.udrzba, `/p/${p.id}`)}</div>
 ${d.nasazeni ? `<div class="radek mala"><span class="slabe">nasazení</span><span>${stitek(d.nasazeni.stav, d.nasazeni.text)}</span></div>` : ''}
 ${d.server ? `<div class="radek mala"><span class="slabe">server (${e(p.server)})</span><span>${stitek(d.server.stav, d.server.text)}</span></div>` : ''}
 <div class="radek mala"><span class="slabe">návštěvníci 24 h / 7 dní</span><span>${d.navstevy && !d.navstevy.chyba ? `${d.navstevy.den} / ${d.navstevy.tyden}` : '–'}</span></div>
-<p class="akce mala" style="margin:10px 0 0">${odkaz(`https://github.com/${p.repo}`, 'GitHub')} ${odkaz(`https://github.com/${p.repo}/actions`, 'Actions')} ${odkaz(`https://github.com/${p.repo}/pulls`, 'Pull requesty')} ${odkaz(`/f/${p.id}`, 'Formulář zpětné vazby')}</p></div></div></section>
+<p class="akce mala" style="margin:10px 0 0">${odkaz(`https://github.com/${p.repo}`, 'GitHub')} ${odkaz(`https://github.com/${p.repo}/actions`, 'Actions')} ${odkaz(`https://github.com/${p.repo}/pulls`, 'Pull requesty')} ${p.odpovedi ? odkaz(p.odpovedi, 'Odpovědi z formuláře') : ''}</p></div></div></section>
 <section id="podrobnosti"><h2>Podrobnosti</h2>
 ${blok('chyby', 'Chyby z prohlížečů', chyby.length ? `<span class="var-text">${chyby.length} otevřených</span>` : 'žádné', `<div class="karta">${seznamChyb(chyby, nyni, { projektId: p.id, zpetNa: `/p/${p.id}` })}</div>`, chyby.length > 0)}
-${blok('feedback', 'Zpětná vazba', feedback.some((f) => !f.vyrizeno) ? `<span class="var-text">${feedback.filter((f) => !f.vyrizeno).length} nevyřízených</span>` : `${feedback.length}`, `<div class="karta">${seznamFeedback(feedback, { projektId: p.id, zpetNa: `/p/${p.id}` })}</div>`, feedback.some((f) => !f.vyrizeno))}
+${blok('feedback', 'Zpětná vazba', feedback.some((f) => !f.vyrizeno) ? `<span class="var-text">${feedback.filter((f) => !f.vyrizeno).length} nevyřízených</span>` : `${feedback.length}`, `${odpovediFormularu([p])}<div class="karta">${seznamFeedback(feedback, { projektId: p.id, zpetNa: `/p/${p.id}` })}</div>`, feedback.some((f) => !f.vyrizeno))}
 ${blok('incidenty', 'Výpadky za 30 dní', `${incidenty.filter((i) => i.stav === 'vypadek').length}`, `<div class="karta">${seznamIncidentu(incidenty)}</div>`)}
 ${blok('github', 'GitHub', d.github?.selhane?.length ? `<span class="vyp-text">${d.github.selhane.length} červených</span>` : `${(d.github?.pullRequesty || []).length} PR`, seznamGithub(d.github ? { repozitare: [d.github], ts: data.github?.ts } : null, nyni))}
 ${blok('nasazeni', 'Nasazení', udalosti[0] ? e(pred(udalosti[0].ts, nyni)) : 'zatím nic', `<div class="karta">${seznamUdalosti(udalosti)}</div>`)}

@@ -676,3 +676,16 @@ test('ntfy: nedoručené upozornění se ukáže v přehledu; zkušební upozorn
   const t2 = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
   assert.doesNotMatch(t2, /nedaří poslat/);
 });
+
+test('přehled: odkazy na odpovědi z Google Formulářů (jen po přihlášení)', async () => {
+  const env = prostredi();
+  const c = await prihlas(env);
+  const t = await (await worker.fetch(pozadavek('/', { headers: { cookie: c } }), env)).text();
+  for (const p of PROJEKTY) assert.ok(t.includes(p.odpovedi.replace('#', '#')), p.id);
+  assert.match(t, /Zpětná vazba z formulářů/);
+  assert.doesNotMatch(t, /formuláře zpětné vazby:/);
+  const d = await (await worker.fetch(pozadavek('/p/akcni-kuchar', { headers: { cookie: c } }), env)).text();
+  assert.match(d, /Odpovědi z formuláře/);
+  const verejny = await (await worker.fetch(pozadavek('/f/akcni-kuchar'), env)).text();
+  assert.doesNotMatch(verejny, /docs\.google\.com/);
+});

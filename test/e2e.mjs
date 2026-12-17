@@ -104,7 +104,7 @@ for (const [nazev, nastaveni] of [['desktop', { viewport: { width: 1366, height:
   await page.getByText('Vyřízená zpětná vazba').waitFor();
   check(true, 'feedback: vyřízeno');
   await page.locator('#chyby').getByRole('button', { name: 'Vyřešeno' }).first().click();
-  await page.getByText(/Nic nečeká/).waitFor();
+  await page.getByText(/Nic dalšího nečeká/).waitFor();
   check(true, 'chyba: vyřešeno');
   await page.locator('#system > summary').click();
   check(await page.getByRole('button', { name: 'Poslat zkušební' }).isVisible(), 'sekce Systém (rozbalená)');

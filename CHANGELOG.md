@@ -6,6 +6,13 @@ Všechny podstatné změny projektu. Formát podle [Keep a Changelog](https://ke
 
 ## [Nevydáno]
 
+## [1.4.1] - 2026-12-17
+
+### Změněno
+- Zpětná vazba z webů chodí do Google Formulářů: přehled místo odkazů na vyplnění formulářů ukazuje **odkazy na
+  odpovědi** (sekce „K vyřízení“, karta projektu „Odpovědi“, detail projektu). Adresy jsou v `src/projekty.js`
+  (`odpovedi`) a vidí je jen přihlášený majitel.
+
 ## [1.4.0] - 2026-12-11
 
 ### Změněno – méně falešných poplachů

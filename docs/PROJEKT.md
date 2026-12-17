@@ -1,7 +1,7 @@
 # Projekt manager – předávací dokument
 
 > Celý projekt na jednom místě: pro nového vývojáře nebo AI asistenta v novém chatu. Společná pravidla všech
-> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.4.0. Instaluje se jako aplikace (PWA: `public/` = manifest, ikony, service worker).
+> projektů: [REPO-STANDARD.md](REPO-STANDARD.md) (standard S2). Verze: 1.4.1. Instaluje se jako aplikace (PWA: `public/` = manifest, ikony, service worker).
 
 ## Co to je
 
@@ -34,7 +34,7 @@ a výsledky nasazení (token `INGEST_TOKEN`).
 | `POST /api/udalost` (Bearer token) | servery | `{projekt, druh:"nasazeni", stav:"ok"\|"chyba"\|"navrat"\|"info", verze?, revize?, zprava?}` |
 | `POST /api/feedback` | server (Bearer), web (CORS), formulář | `{projekt, druh:"chyba"\|"napad"\|"pochvala"\|"jine", zprava (3–3000), email?, stranka?}`; přijme i `kind`/`message`/`page` |
 | `POST /api/chyba` | prohlížeč (CORS, `text/plain` přes sendBeacon) | `{projekt, zprava, zdroj?, stranka?}` → `204` |
-| `GET /f/<projekt>` | návštěvníci | formulář zpětné vazby |
+| `GET /f/<projekt>` | návštěvníci | záložní formulář zpětné vazby (weby používají Google Formuláře; odpovědi: odkazy `odpovedi` v `src/projekty.js`, v přehledu „Zpětná vazba z formulářů“) |
 | `GET /p/<projekt>` (přihlášení) | ty | detail projektu (graf odezvy, dostupnost 30 dní, kontroly, GitHub) |
 | `GET /export/chyby.md` (přihlášení) | ty | všechny aktuální chyby v Markdownu pro AI (tlačítko v přehledu) |
 | `GET /version.json` (na webu projektu) | Projekt manager čte | `{"verze":"1.2.0","revize":"<sha>","sestaveno":"<ISO>"}` |
